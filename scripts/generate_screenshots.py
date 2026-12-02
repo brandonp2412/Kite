@@ -331,7 +331,9 @@ def verify():
     assert manifest["fixture_user"] == FIXTURE_USER
     screenshots = {row["name"]: row for row in manifest["screenshots"]}
     assert len(screenshots) == len(manifest["screenshots"])
-    assert len(screenshots) >= 40
+    expected_states = ('inbox', 'accounts', 'settings', 'settings-general', 'settings-notifications', 'settings-inbox', 'settings-conversation', 'chat-direct', 'chat-reactions', 'chat-selection', 'chat-emoji-picker', 'chat-selection-actions', 'chat-reply-preview', 'chat-search', 'chat-direct-details', 'chat-composer', 'chat-group', 'chat-group-reactions', 'room-details', 'room-members', 'chat-media', 'chat-attachment-picker', 'search-rooms', 'search-empty', 'inbox-context')
+    assert set(screenshots) == {f"{theme}-{state}" for theme in ("light", "dark") for state in expected_states}
+    assert len({shot["sha256"] for shot in screenshots.values()}) == len(screenshots)
     assert not any(manifest["failures"].values())
     assert len(CURATED) == 8 and all(name in screenshots for name in CURATED)
     assert {p.name for p in STORE.glob("*_en-US.png")} == {
