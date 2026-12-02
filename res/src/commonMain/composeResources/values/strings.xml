@@ -666,6 +666,7 @@
     <string name="pref_url_previews_require_explicit_links_title">Require explicit links for previews</string>
     <string name="pref_url_previews_require_explicit_links_summary">Only query previews for links explicitly starting with "https://"</string>
 
+    <string name="pref_push_registrations_endpoint_hidden">Configured (hidden)</string>
     <string name="pref_push_registrations_info_none">No active push registrations</string>
     <string name="pref_push_registrations_info_summary">Endpoint: %1$s\nGateway: %2$s\nRegistered: %3$s</string>
 

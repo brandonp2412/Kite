@@ -36,7 +36,10 @@
       "file": "screenshots/generated/native/light-settings-notifications.png",
       "width": 1080,
       "height": 2160,
-      "sha256": "2b4837a0eedc1926c114cf024a8c478bbae9f5e10b51d3a498c19d888aac1e2a"
+      "sha256": "172785e76390c12e9bef609bdf3e4f3bad85d61777ea97bd3b5d20f2faad5add",
+      "redactions": [
+        "push registration details"
+      ]
     },
     {
       "name": "light-settings-inbox",
@@ -211,7 +214,10 @@
       "file": "screenshots/generated/native/dark-settings-notifications.png",
       "width": 1080,
       "height": 2160,
-      "sha256": "d28e5828cdbe108d88c5d60e273d0ddd2cf03d020e493d5db7e1b113de113741"
+      "sha256": "dd3d8a186069d95d177a2bae7cf1a13c201ab4fe42dd92a3fb274a9356d71a7f",
+      "redactions": [
+        "push registration details"
+      ]
     },
     {
       "name": "dark-settings-inbox",

@@ -71,6 +71,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
+import shire.res.generated.resources.pref_push_registrations_endpoint_hidden
 import shire.res.generated.resources.pref_push_registrations_info_none
 import shire.res.generated.resources.pref_push_registrations_info_summary
 import kotlin.math.roundToInt
@@ -389,7 +390,7 @@ fun ScViewOnlyPref.Rendered() {
                             title = registration.sessionId,
                             secondaryText = stringResource(
                                 Res.string.pref_push_registrations_info_summary,
-                                registration.endpoint ?: "",
+                                if (registration.endpoint == null) "" else stringResource(Res.string.pref_push_registrations_endpoint_hidden),
                                 registration.gateway ?: "",
                                 registration.homeserverRegistered.toString(),
                             )

@@ -117,11 +117,21 @@ class Android:
         time.sleep(1)
         self.demo_status_bar()
 
+    def assert_safe_capture(self):
+        # Inspect accessibility text before every capture; do not include secret
+        # values in exception messages or logs.
+        for node in self.nodes():
+            for field in ("text", "label"):
+                value = node.get(field, "") or ""
+                if re.search(r"(?i)(?:Endpoint:\s*https?://|[?&]t=[^\s]+|[?&](?:access_token|token|pushkey)=[^\s]+)", value):
+                    raise RuntimeError("Capture rejected: push registration endpoint or token visible")
+
     def capture(self, name):
         # Genuine Android compositor capture, including system status/navigation.
         destination = GALLERY / f"{name}.png"
         destination.parent.mkdir(parents=True, exist_ok=True)
         time.sleep(0.7)
+        self.assert_safe_capture()
         data = self.adb("exec-out", "screencap", "-p", binary=True)
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
             raise RuntimeError(f"{name}: not an Android PNG")
@@ -366,7 +376,11 @@ def main():
         return
     if not args.device:
         parser.error("--device or ANDROID_SERIAL is required for capture")
+    if not re.fullmatch(r"emulator-\d+", args.device):
+        parser.error("Screenshots require a dedicated Android emulator")
     device = Android(args.device)
+    if device.shell("getprop", "ro.kernel.qemu").strip() != "1":
+        raise RuntimeError("Screenshots require an Android emulator")
     if "app.kite" not in device.shell("pm", "list", "packages", "app.kite"):
         raise RuntimeError("Install Kite on the isolated Android device first")
     device.inbox()
