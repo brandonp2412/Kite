@@ -86,9 +86,12 @@ object AndroidPushRegistrationHandler {
         }
         var succeeded = true
         registrations.forEach { registration ->
+            // Re-register with the distributor as well as Matrix. The gateway may have
+            // rejected an expired FCM token; reasserting that token on Matrix alone
+            // cannot recover delivery. UnifiedPush reports the current endpoint asynchronously.
+            log.i { "Refreshing UnifiedPush endpoint for ${registration.sessionId}" }
+            UnifiedPush.register(RevengeApplication.instance, instance = registration.clientSecret)
             if (registration.endpoint == null) {
-                log.i { "Retrying UnifiedPush endpoint for ${registration.sessionId}" }
-                UnifiedPush.register(RevengeApplication.instance, instance = registration.clientSecret)
                 succeeded = false
             } else if (!registerHomeserverPush(registration.clientSecret, force = true)) {
                 succeeded = false
@@ -207,10 +210,15 @@ object AndroidPushRegistrationHandler {
         }
 
     fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
-        log.i { "Received UnifiedPush endpoint for instance=$instance: ${endpoint.url}" }
+        log.i { "Received UnifiedPush endpoint" }
         scope.launch(Dispatchers.IO) {
+            val previous = pushDao.getPushRegistration(instance) ?: return@launch
             pushDao.updateEndpoint(instance, endpoint.url)
-            registerHomeserverPush(instance)
+            if (registerHomeserverPush(instance, force = true) &&
+                previous.endpoint != null && previous.endpoint != endpoint.url
+            ) {
+                unregisterPushOnHomeserver(previous)
+            }
         }
     }
 

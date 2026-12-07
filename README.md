@@ -28,10 +28,10 @@ Kite is under active development; not every Matrix feature is supported yet.
 
 ## Build
 
-See [Android build instructions](ANDROID.md) and [upstream documentation](https://github.com/SchildiChat/schildi-revenge) for the native Rust SDK toolchain. Clone recursively to include the Matrix Rust SDK submodule.
+See [upstream documentation](https://github.com/SchildiChat/schildi-revenge) for the native Rust SDK toolchain. Clone recursively to include the Matrix Rust SDK submodule.
 
 The public Android application ID is `app.kite`. The older local-only `app.kite.revenge.debug` installation has separate data; changing application IDs does **not** migrate account sessions. Never uninstall either installation to upgrade the other.
 
 ## Privacy and licensing
 
-See [privacy](PRIVACY.md), [license](LICENSE), and the copyright/SPDX headers in individual source files. Kite retains third-party notices, dependencies, and upstream attribution. Report bugs through [Kite issues](https://github.com/brandonp2412/Kite/issues).
+See [license](LICENSE), and the copyright/SPDX headers in individual source files. Kite retains third-party notices, dependencies, and upstream attribution. Report bugs through [Kite issues](https://github.com/brandonp2412/Kite/issues).
