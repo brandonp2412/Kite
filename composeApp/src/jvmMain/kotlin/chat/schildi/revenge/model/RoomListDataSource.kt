@@ -7,6 +7,7 @@ import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
 import chat.schildi.revenge.CombinedSessions
 import chat.schildi.revenge.MessageFormatDefaults
+import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.flatMerge
 import chat.schildi.revenge.flatMergeCombinedWith
@@ -23,25 +24,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlin.time.Duration.Companion.milliseconds
-
-private fun buildScSdkInboxSettings(lookup: (ScPref<*>) -> Any?) = ScSdkInboxSettings(
-    sortOrder = ScSdkRoomSortOrder(
-        byUnread = ScPrefs.SORT_BY_UNREAD.safeLookup(lookup),
-        pinFavourites = ScPrefs.PIN_FAVORITES.safeLookup(lookup),
-        buryLowPriority = ScPrefs.BURY_LOW_PRIORITY.safeLookup(lookup),
-        clientSideUnreadCounts = ScPrefs.CLIENT_GENERATED_UNREAD_COUNTS.safeLookup(lookup),
-        withSilentUnread = ScPrefs.SORT_WITH_SILENT_UNREAD.safeLookup(lookup),
-        withInaccurateSilentUnread = ScPrefs.INDICATE_UNREAD_COUNT_UNDERESTIMATES.safeLookup(lookup),
-    )
-)
 
 val RevengeRoomListDataSource = RoomListDataSource()
 
@@ -52,6 +44,18 @@ class RoomListDataSource(
 ) {
 
     private val log = Logger.withTag("RoomListDataSource")
+    private val scope = ScCoroutines.scope(Dispatchers.Default, "RoomListDataSource")
+
+    private fun buildScSdkInboxSettings(lookup: (ScPref<*>) -> Any?) = ScSdkInboxSettings(
+        sortOrder = ScSdkRoomSortOrder(
+            byUnread = ScPrefs.SORT_BY_UNREAD.safeLookup(lookup),
+            pinFavourites = ScPrefs.PIN_FAVORITES.safeLookup(lookup),
+            buryLowPriority = ScPrefs.BURY_LOW_PRIORITY.safeLookup(lookup),
+            clientSideUnreadCounts = ScPrefs.CLIENT_GENERATED_UNREAD_COUNTS.safeLookup(lookup),
+            withSilentUnread = ScPrefs.SORT_WITH_SILENT_UNREAD.safeLookup(lookup),
+            withInaccurateSilentUnread = ScPrefs.INDICATE_UNREAD_COUNT_UNDERESTIMATES.safeLookup(lookup),
+        )
+    )
 
     val sdkSettings = scPreferencesStore.combinedSettingFlow { lookup ->
         buildScSdkInboxSettings(lookup)
@@ -86,6 +90,7 @@ class RoomListDataSource(
 
     /**
      * All rooms for the current account selection, merged together with appropriate sort order.
+     * Shared, so that the room list is only built once however many places observe it.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val allRooms = combinedSessions.flatMergeCombinedWith(
@@ -123,6 +128,8 @@ class RoomListDataSource(
                 }
             }.distinctUntilChanged()
         },
+        // Runs when sessions or settings change. On a cold start the SDK list may not exist yet,
+        // making this a no-op; that is fine as we sort below, and avoids rebuilding every room.
         onUpdatedInput = { it, settings ->
             it.forEach {
                 try {
@@ -141,9 +148,10 @@ class RoomListDataSource(
             )
         },
         onEmpty = { emptyList() },
-        other = sdkSettings,
+        other = sdkSettings.distinctUntilChanged(),
     )
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
+        .shareIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
 
 }

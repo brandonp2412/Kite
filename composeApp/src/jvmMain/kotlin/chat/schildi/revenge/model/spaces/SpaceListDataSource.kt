@@ -20,6 +20,7 @@ import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
 import chat.schildi.revenge.CombinedSessions
+import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
 import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.resources.HardcodedStringHolder
@@ -52,9 +53,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.nameless_space_fallback_title
 import shire.res.generated.resources.pseudo_space_dms
@@ -124,6 +127,8 @@ class SpaceListDataSource(
     private val sessionIdComparatorFlow: Flow<Comparator<SessionId>> = UiState.sessionIdComparator,
 ) {
     private val log = Logger.withTag("SpaceListDataSource")
+    private val scope = ScCoroutines.scope(Dispatchers.IO, "SpaceListDataSource")
+    private val sharing = SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0)
 
     private val spaceComparatorFlow = sessionIdComparatorFlow.map { SpaceComparator(it) }
 
@@ -144,6 +149,7 @@ class SpaceListDataSource(
         },
         onEmpty = { emptyList() },
     ).flowOn(Dispatchers.IO)
+        .shareIn(scope, sharing, replay = 1)
 
     val spaceSummariesByKey = allSpacesFlat.map {
         it.associate { it.id to it.summary }.toPersistentHashMap()
@@ -189,6 +195,7 @@ class SpaceListDataSource(
         Timber.d("Rebuilding space hierarchy for ${flatSpaces.size} spaces")
         buildSpaceHierarchy(accounts, flatSpaces, settings, spaceComparator)
     }.flowOn(Dispatchers.IO)
+        .shareIn(scope, sharing, replay = 1)
 
     private suspend fun buildSpaceHierarchy(
         accounts: List<MatrixUser>,

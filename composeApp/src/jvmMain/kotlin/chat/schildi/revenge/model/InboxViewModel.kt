@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -216,6 +217,7 @@ class InboxViewModel(
             }
         }
     }.flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
 
     private val spacesFilteredByAccount = combine(
         spaceListDataSource.allSpacesHierarchical,
@@ -235,8 +237,11 @@ class InboxViewModel(
         allRooms,
     )
 
+    private val spaceAggregationState = spaceAggregationDataSource.state
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
+
     val spaces = combine(
-        spaceAggregationDataSource.state,
+        spaceAggregationState,
         hiddenAccounts,
         selectedAccounts,
     ) { spaces, hiddenAccounts, selectedAccounts ->
@@ -349,7 +354,7 @@ class InboxViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    val accountUnreadCounts = spaceAggregationDataSource.state.map {
+    val accountUnreadCounts = spaceAggregationState.map {
         it.enrichedSpaces?.mapNotNull {
             it as? SpaceListDataSource.SessionIdPseudoSpaceItem
         }?.associate {
