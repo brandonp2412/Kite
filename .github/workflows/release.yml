@@ -1,26 +1,48 @@
 name: Android release
 
 on:
-  push:
-    tags:
-      - '*.*.*'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to sign without publishing (e.g. 1.0.59)'
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bump, commit and tag
+        id: tag
+        run: |
+          version="$(scripts/next_version.sh)"
+          python3 scripts/release_notes.py "release-notes/$version.txt"
+          sed -i "s/getOrElse(\"[0-9.]*\")/getOrElse(\"$version\")/" androidApp/build.gradle.kts
+          grep -Fq "getOrElse(\"$version\")" androidApp/build.gradle.kts
+          git config user.email "action@github.com"
+          git config user.name "GitHub Action"
+          git commit -am "Release $version [skip ci]"
+          git tag "$version"
+          git push --atomic origin HEAD:main "refs/tags/$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
     name: APK (${{ matrix.abi }})
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -41,12 +63,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.version }}
           submodules: recursive
           persist-credentials: false
 
       - name: Validate release version
         env:
-          TAG: ${{ inputs.version || github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.version }}
         run: |
           [[ "$TAG" =~ ^([1-9][0-9]*)\.([0-9]+)\.([0-9]+)$ ]] || exit 1
           major=$((10#${BASH_REMATCH[1]}))
@@ -54,12 +77,6 @@ jobs:
           patch=$((10#${BASH_REMATCH[3]}))
           (( major <= 2100 && minor < 10 && patch < 1000 )) || exit 1
           # Gradle derives versionCode from androidVersionName; no CI offset.
-
-      - name: Validate handwritten release notes
-        if: github.event_name == 'push'
-        env:
-          TAG: ${{ github.ref_name }}
-        run: python3 scripts/release_notes.py "release-notes/$TAG.txt"
 
       - name: Require signing secrets
         env:
@@ -114,7 +131,7 @@ jobs:
           KITE_RELEASE_STORE_PASSWORD: ${{ secrets.KITE_RELEASE_STORE_PASSWORD }}
           KITE_RELEASE_KEY_ALIAS: ${{ secrets.KITE_RELEASE_KEY_ALIAS }}
           KITE_RELEASE_KEY_PASSWORD: ${{ secrets.KITE_RELEASE_KEY_PASSWORD }}
-          TAG: ${{ inputs.version || github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.version }}
           ABI: ${{ matrix.abi }}
         run: |
           ./gradlew :androidApp:assembleRelease \
@@ -123,7 +140,7 @@ jobs:
 
       - name: Verify and package APK
         env:
-          TAG: ${{ inputs.version || github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.version }}
           ABI: ${{ matrix.abi }}
         run: |
           apk=androidApp/build/outputs/apk/release/androidApp-release.apk
@@ -149,12 +166,13 @@ jobs:
           retention-days: 7
 
   screenshots:
-    if: github.event_name == 'push'
+    needs: prepare
     name: Verify native screenshot assets
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.version }}
           persist-credentials: false
       - name: Verify genuine device captures and metadata
         run: python3 scripts/generate_screenshots.py --verify
@@ -175,14 +193,14 @@ jobs:
           retention-days: 7
 
   release:
-    if: github.event_name == 'push'
-    needs: [build, screenshots]
+    needs: [prepare, build, screenshots]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.version }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -195,7 +213,7 @@ jobs:
           path: images
       - name: Add screenshots to release assets
         env:
-          TAG: ${{ inputs.version || github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.version }}
         run: |
           for n in $(seq 1 8); do
             test -s "images/${n}_en-US.png"
@@ -203,7 +221,7 @@ jobs:
           done
       - name: Verify all four APKs
         env:
-          TAG: ${{ inputs.version || github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.version }}
         run: |
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             test -s "dist/Kite-${TAG}-${abi}.apk"
@@ -211,8 +229,9 @@ jobs:
           done
       - uses: softprops/action-gh-release@v2
         with:
-          name: Kite ${{ github.ref_name }}
-          body_path: release-notes/${{ github.ref_name }}.txt
+          tag_name: ${{ needs.prepare.outputs.version }}
+          name: Kite ${{ needs.prepare.outputs.version }}
+          body_path: release-notes/${{ needs.prepare.outputs.version }}.txt
           make_latest: true
           fail_on_unmatched_files: true
           files: |
