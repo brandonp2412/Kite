@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -41,6 +42,7 @@ val RevengeRoomListDataSource = RoomListDataSource()
 class RoomListDataSource(
     private val combinedSessions: CombinedSessions = UiState.combinedSessions,
     private val scPreferencesStore: ScPreferencesStore = RevengePrefs,
+    private val localNotificationModes: LocalNotificationModes = RevengeLocalNotificationModes,
 ) {
 
     private val log = Logger.withTag("RoomListDataSource")
@@ -150,6 +152,7 @@ class RoomListDataSource(
         onEmpty = { emptyList() },
         other = sdkSettings.distinctUntilChanged(),
     )
+        .combine(localNotificationModes.modes) { rooms, modes -> rooms.withLocalNotificationModes(modes) }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
         .shareIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)

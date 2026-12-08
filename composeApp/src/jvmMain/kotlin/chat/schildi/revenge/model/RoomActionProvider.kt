@@ -244,11 +244,13 @@ class RoomActionProvider(
                 val modeString = args.firstOrNull().orActionValidationError()
                 val actionMode = ActionRoomNotificationSetting.tryResolve(modeString).orActionValidationError()
                 val mode = actionMode.toNotificationMode()
-                if (mode == null) {
-                    client.notificationSettingsService.restoreDefaultRoomNotificationMode(room.roomId).toActionResult()
-                } else {
-                    client.notificationSettingsService.setRoomNotificationMode(room.roomId, mode).toActionResult()
-                }
+                RevengeLocalNotificationModes.apply(ScopedRoomKey(sessionId, room.roomId), mode) {
+                    if (mode == null) {
+                        client.notificationSettingsService.restoreDefaultRoomNotificationMode(room.roomId)
+                    } else {
+                        client.notificationSettingsService.setRoomNotificationMode(room.roomId, mode)
+                    }
+                }.toActionResult()
             }
             Action.Room.AddToSpace -> {
                 val spaceId = args.firstOrNull()?.let { RoomId(it) }.orActionValidationError()
