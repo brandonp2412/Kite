@@ -80,7 +80,7 @@ require(localSigning.isEmpty || listOf(
 
 // The local default tracks the latest development release; CI supplies its tag through
 // -PandroidVersionName. All build types use the same deterministic versionCode formula.
-val androidVersionName = providers.gradleProperty("androidVersionName").getOrElse("1.0.117")
+val androidVersionName = providers.gradleProperty("androidVersionName").getOrElse("1.0.118")
 require(!providers.gradleProperty("androidVersionCode").isPresent) {
     "Kite derives androidVersionCode from androidVersionName; remove -PandroidVersionCode."
 }
