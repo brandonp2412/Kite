@@ -1,0 +1,1 @@
+Muting or unmuting a room now shows immediately, before the server confirms. Improved link contrast in the light theme, added a light-mode launcher icon, and sped up the room and space lists.
