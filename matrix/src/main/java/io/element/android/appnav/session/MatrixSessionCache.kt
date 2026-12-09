@@ -42,8 +42,8 @@ private const val SAVE_INSTANCE_KEY = "io.element.android.x.di.MatrixClientsHold
 class MatrixSessionCache(
     private val authenticationService: MatrixAuthenticationService,
     private val syncOrchestratorFactory: SyncOrchestrator.Factory,
-    private val analyticsService: AnalyticsService,
 ) : MatrixClientProvider {
+    private val analyticsService = AnalyticsService
     private val sessionIdsToMatrixSession = ConcurrentHashMap<SessionId, InMemoryMatrixSession>()
     // One stalled session restore must not block notifications for other accounts.
     private val restoreMutexes = ConcurrentHashMap<SessionId, Mutex>()

@@ -788,9 +788,11 @@ fun <T: SpaceListDataSource.AbstractSpaceHierarchyItem>List<T>.filterHierarchica
         if (!condition(it)) {
             null
         } else if (it is SpaceListDataSource.SpaceHierarchyItem) {
-            it.copy(
+            // The copy has the same class as `it`, which is already a T.
+            @Suppress("UNCHECKED_CAST")
+            (it.copy(
                 spaces = it.spaces.filterHierarchical(condition).toImmutableList(),
-            ) as? T
+            ) as T)
         } else {
             it
         }

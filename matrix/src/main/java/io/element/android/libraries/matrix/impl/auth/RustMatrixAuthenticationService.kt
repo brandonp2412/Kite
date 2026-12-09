@@ -78,8 +78,8 @@ class RustMatrixAuthenticationService(
     private val oAuthConfigurationProvider: OAuthConfigurationProvider,
     private val enterpriseService: EnterpriseService,
     private val featureFlagService: FeatureFlagService,
-    private val clientEnterpriseHook: ClientEnterpriseHook,
 ) : MatrixAuthenticationService {
+    private val clientEnterpriseHook = ClientEnterpriseHook
     // Any existing Element Classic session that we want to try to import secrets from during login.
     private var elementClassicSession: ElementClassicSession? = null
 

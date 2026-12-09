@@ -44,8 +44,8 @@ class SyncOrchestrator(
     @Assisted sessionCoroutineScope: CoroutineScope,
     private val scSyncOrchestrationAppStateProvider: ScSyncOrchestrationAppStateProvider,
     dispatchers: CoroutineDispatchers,
-    private val analyticsService: AnalyticsService,
 ) {
+    private val analyticsService = AnalyticsService
     @AssistedFactory
     interface Factory {
         fun create(

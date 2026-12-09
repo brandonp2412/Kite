@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope.Companion.DefaultFilterQuality
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.compose.AsyncImagePainter
 import io.element.android.libraries.matrix.ui.media.animated.AnimatedSkiaImage
@@ -144,7 +144,7 @@ class AnimatedSkiaPainter(
                 alpha = (this@AnimatedSkiaPainter.alpha.coerceIn(0f, 1f) * 255).roundToInt()
             }
             drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawImageRect(
+                canvas.skiaCanvas.drawImageRect(
                     image,
                     Rect.makeWH(codec.width.toFloat(), codec.height.toFloat()),
                     Rect.makeWH(size.width, size.height),

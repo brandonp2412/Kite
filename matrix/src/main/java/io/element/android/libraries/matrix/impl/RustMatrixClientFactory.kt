@@ -61,17 +61,17 @@ class RustMatrixClientFactory(
     private val coroutineDispatchers: CoroutineDispatchers,
     private val sessionStore: SessionStore,
     private val scPreferencesStore: ScPreferencesStore,
-    private val userAgentProvider: UserAgentProvider,
     private val proxyProvider: ProxyProvider,
-    private val clock: SystemClock,
-    private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
     private val timelineEventFilterFactory: TimelineEventFilterFactory,
     private val clientBuilderProvider: ClientBuilderProvider,
     private val sqliteStoreBuilderProvider: SqliteStoreBuilderProvider,
-    private val workManagerScheduler: WorkManagerScheduler,
-    private val clientBuilderEnterpriseHook: ClientBuilderEnterpriseHook,
 ) {
+    private val userAgentProvider = UserAgentProvider
+    private val clock = SystemClock
+    private val analyticsService = AnalyticsService
+    private val workManagerScheduler = WorkManagerScheduler
+    private val clientBuilderEnterpriseHook = ClientBuilderEnterpriseHook
     private val sessionDelegate = RustClientSessionDelegate(
         sessionStore = sessionStore,
         appCoroutineScope = appCoroutineScope,
@@ -102,10 +102,10 @@ class RustMatrixClientFactory(
             .homeserverUrl(sessionData.homeserverUrl)
             .enableAutomaticBackPagination(featureFlagService.isFeatureEnabled(FeatureFlags.AutomaticBackPagination))
             .let {
-                (clientBuilderEnterpriseHook.beforeClientCreationWithSession(
+                clientBuilderEnterpriseHook.beforeClientCreationWithSession(
                     clientBuilder = RustMatrixClientBuilder(it),
                     sessionId = SessionId(sessionData.userId),
-                ) as RustMatrixClientBuilder).inner
+                ).inner
             }
             .use { it.build() }
 
@@ -231,7 +231,7 @@ class RustMatrixClientFactory(
                 proxyProvider.provides()?.let { proxy(it) } ?: this
             }
             .let {
-                (clientBuilderEnterpriseHook.beforeClientCreation(RustMatrixClientBuilder(it)) as RustMatrixClientBuilder).inner
+                clientBuilderEnterpriseHook.beforeClientCreation(RustMatrixClientBuilder(it)).inner
             }
     }
 }

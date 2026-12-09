@@ -240,8 +240,8 @@ fun InboxScreen(
                         EmptyListScreen(
                             title = Res.string.empty_screen_placeholder_inbox.toStringHolder(),
                             icon = rememberVectorPainter(Icons.Default.Inbox),
-                            renderedSearchTerm = roomsState?.searchTerm,
-                            isLoading = roomsState == null,
+                            renderedSearchTerm = roomsState.searchTerm,
+                            isLoading = false,
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             if (accounts != null && accounts.isEmpty()) {

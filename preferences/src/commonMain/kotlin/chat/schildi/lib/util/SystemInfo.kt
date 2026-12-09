@@ -9,7 +9,7 @@ enum class OperatingSystem {
 
 object SystemInfo {
 
-    fun getOsName() = System.getProperty("os.name")
+    fun getOsName() = System.getProperty("os.name").orEmpty()
 
     fun getOs(): OperatingSystem {
         val osName = getOsName().lowercase()

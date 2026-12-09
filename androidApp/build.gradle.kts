@@ -185,6 +185,10 @@ android {
         defaultConfig.applicationId == "app.kite" &&
             listOf("debug", "release", "PerfDebug").all { buildTypes.getByName(it).applicationIdSuffix.isNullOrEmpty() }
     ) { "Every Kite Android variant must use app.kite without an application ID suffix." }
+    // Debug builds are arm64-only to keep Rust builds short; releases ship x86_64 too.
+    lint {
+        disable += "ChromeOsAbiSupport"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

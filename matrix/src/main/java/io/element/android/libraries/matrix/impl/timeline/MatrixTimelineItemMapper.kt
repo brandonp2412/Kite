@@ -29,7 +29,7 @@ class MatrixTimelineItemMapper(
         if (asEvent != null) {
             val eventTimelineItem = eventTimelineItemMapper.map(asEvent)
             if (eventTimelineItem.hasNotLoadedInReplyTo() && eventTimelineItem.eventId != null) {
-                fetchEventDetails(eventTimelineItem.eventId!!)
+                fetchEventDetails(eventTimelineItem.eventId)
             }
 
             return MatrixTimelineItem.Event(uniqueId, eventTimelineItem)

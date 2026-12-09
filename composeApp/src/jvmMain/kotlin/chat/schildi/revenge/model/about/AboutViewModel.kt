@@ -42,7 +42,7 @@ class AboutViewModel : ViewModel(), SearchProvider {
 
     private val openSourceLicenses = run {
         val stream = Thread.currentThread().contextClassLoader
-            .getResourceAsStream("third-party-libs.json")
+            ?.getResourceAsStream("third-party-libs.json")
         if (stream == null) {
             log.e("Failed to read dependency report")
             persistentListOf()

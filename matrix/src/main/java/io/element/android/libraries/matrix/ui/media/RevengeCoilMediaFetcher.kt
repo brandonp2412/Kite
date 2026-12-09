@@ -79,7 +79,7 @@ internal class RevengeCoilMediaFetcher(
         }
         return mediaLoader.downloadMediaFile(mediaSource, kind.mimeType, kind.fileName, useCache = useSdkCache)
             .map { mediaFile ->
-                expectFile.parentFile.mkdirs()
+                expectFile.parentFile?.mkdirs()
                 mediaFile.use {
                     it.persist(expectFile.path)
                 }
@@ -133,7 +133,7 @@ internal class RevengeCoilMediaFetcher(
             val bytes = uploaded ?: server ?: extractVideoFrame(mediaSource, kind)
             if (bytes == null || !bytes.isImagePreview()) return@withPermit null
             val stored = runCatching {
-                cacheFile.parentFile.mkdirs()
+                cacheFile.parentFile?.mkdirs()
                 val tempFile = File.createTempFile("video-preview-", ".tmp", cacheFile.parentFile)
                 try {
                     tempFile.writeBytes(bytes)

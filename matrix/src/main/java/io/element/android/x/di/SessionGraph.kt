@@ -16,7 +16,6 @@ import io.element.android.libraries.matrix.api.MatrixClient
 @GraphExtension(SessionScope::class)
 interface SessionGraph {
     val matrixClient: MatrixClient
-    val roomGraphFactory: RoomGraph.Factory
 
     @GraphExtension.Factory
     interface Factory {

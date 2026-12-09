@@ -168,7 +168,7 @@ abstract class ConfigWatcher<T : Any>(
         // Initial load if present. This is the open function variant so subclasses can persist the file if missing here.
         reloadNow()
 
-        if (!File(file.parent).exists()) {
+        if (file.parentFile?.exists() != true) {
             // Parent does not exist; nothing to watch yet. We'll still try to reload on demand.
             return@launch
         }

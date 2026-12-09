@@ -85,7 +85,7 @@ class UrlPreviewProvider(
         return null
     }
 
-    private fun persistPreviewToFileCache(file: File, url: String, previewData: String) = fileCacheLock.withLock {
+    private fun persistPreviewToFileCache(file: File, url: String, previewData: String): Unit = fileCacheLock.withLock {
         try {
             file.parentFile?.mkdirs() ?: kotlin.run {
                 logger.e("Failed to create url preview directory")

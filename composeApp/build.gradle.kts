@@ -41,6 +41,7 @@ room3 {
 kotlin {
     compilerOptions {
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     jvm("desktop")
     android {
@@ -56,11 +57,11 @@ kotlin {
     applyDefaultHierarchyTemplate()
 
     sourceSets {
-        val commonMain by getting
+        val commonMain = getByName("commonMain")
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
-            implementation(compose.material)
+            implementation(libs.compose.material)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
@@ -90,7 +91,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
-        val jvmMain by creating {
+        val jvmMain = create("jvmMain") {
             dependsOn(commonMain)
             dependencies {
                 implementation(libs.jsoup)
@@ -99,7 +100,7 @@ kotlin {
                 compileOnly(project(mapOf("path" to ":matrix", "configuration" to "jvmApiElements")))
             }
         }
-        val desktopMain by getting {
+        getByName("desktopMain") {
             dependsOn(jvmMain)
             dependencies {
                 implementation(projects.matrix)
@@ -113,7 +114,7 @@ kotlin {
                 implementation(libs.dbus.java.transport.native.unixsocket)
             }
         }
-        val androidMain by getting {
+        getByName("androidMain") {
             dependsOn(jvmMain)
             dependencies {
                 implementation(projects.matrix)
@@ -129,6 +130,11 @@ kotlin {
             }
         }
     }
+}
+
+// Desktop UI tests load Skia through JNI.
+tasks.withType<Test>().configureEach {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
 dependencies {

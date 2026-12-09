@@ -160,6 +160,10 @@ registerAndroidRustBuild("debug")
 registerAndroidRustBuild("release")
 
 kotlin {
+    // This module only holds UniFFI-generated code, which we do not edit.
+    compilerOptions {
+        freeCompilerArgs.add("-Xwarning-level=UNUSED_EXPRESSION:disabled")
+    }
     jvm {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
@@ -175,6 +179,7 @@ kotlin {
     }
 
     sourceSets {
+        @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
         jvmMain {
             generatedKotlin.srcDir(generateFfiBindings)
             dependencies {
@@ -182,6 +187,7 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
+        @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
         androidMain {
             generatedKotlin.srcDir(generateFfiBindings)
             dependencies {

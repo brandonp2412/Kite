@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.ApplicationScope
@@ -115,7 +115,7 @@ class IconWithBadgePainter(
 
             drawIntoCanvas { canvas ->
                 // Use Skia directly for text drawing
-                val skiaCanvas = canvas.nativeCanvas
+                val skiaCanvas = canvas.skiaCanvas
                 val paint = org.jetbrains.skia.Paint().apply {
                     isAntiAlias = true
                     color = Color.White.toArgb()

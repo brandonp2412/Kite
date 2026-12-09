@@ -27,8 +27,8 @@ import uniffi.matrix_sdk.Intent as CallIntent
 class DefaultCallWidgetSettingsProvider(
     private val buildMeta: BuildMeta,
     private val callAnalyticsCredentialsProvider: CallAnalyticCredentialsProvider,
-    private val analyticsService: AnalyticsService,
 ) : CallWidgetSettingsProvider {
+    private val analyticsService = AnalyticsService
     override suspend fun provide(
         baseUrl: String,
         widgetId: String,
