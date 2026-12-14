@@ -17,6 +17,8 @@ import chat.schildi.revenge.androidWindowManager
 import chat.schildi.revenge.database.push.PushRegistrationEntity
 import chat.schildi.revenge.database.revengeDatabase
 import chat.schildi.revenge.glue.RevengeOkHttpClient
+import chat.schildi.revenge.notification.NotificationId
+import chat.schildi.revenge.notification.platformNotify
 import chat.schildi.revenge.preferences.RevengePrefs
 import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -31,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
@@ -65,10 +68,15 @@ object AndroidPushRegistrationHandler {
     private val deviceName = platformDeviceName ?: "Android"
 
     private const val DISTRIBUTOR_REFRESH_PREFS = "kite_push_distributor_refresh"
-    private const val DISTRIBUTOR_REFRESH_INTERVAL_MS = 24L * 60 * 60 * 1000
+    private const val HEALTH_PREFS = "kite_push_health"
+    private const val ALERTED_PREFIX = "alerted:"
+    private const val PUSH_HEALTH_NOTIFICATION = "kite-push-health"
 
     private val distributorRefreshPrefs by lazy {
         RevengeApplication.instance.getSharedPreferences(DISTRIBUTOR_REFRESH_PREFS, Context.MODE_PRIVATE)
+    }
+    private val healthPrefs by lazy {
+        RevengeApplication.instance.getSharedPreferences(HEALTH_PREFS, Context.MODE_PRIVATE)
     }
 
     fun launch() {
@@ -94,24 +102,31 @@ object AndroidPushRegistrationHandler {
             log.w { "No saved push registrations to repair; foreground registration is required" }
             return true
         }
+        val local = registrations.map { LocalPushRegistration(it.sessionId, it.clientSecret, it.endpoint) }
+        // Accounts without a registration are created by the foreground loop, which can pick a distributor.
+        val notifiable = local.map { it.sessionId }.toSet()
+        val server = notifiable.mapNotNull { sessionId -> fetchServerPushers(sessionId)?.let { sessionId to it } }.toMap()
+        val now = System.currentTimeMillis()
+        val lastRefresh = local.mapNotNull { r -> lastDistributorRefresh(r.instance)?.let { r.instance to it } }.toMap()
         var succeeded = true
-        registrations.forEach { registration ->
-            // Refresh the distributor token once a day, or when there is no endpoint.
-            // The gateway may have rejected an expired FCM token, and reasserting that token
-            // on Matrix alone cannot recover delivery. Doing it on every process start
-            // (including each push wake-up) asked Play Services for a token far too often,
-            // and each failed request used to delete the local registration.
-            if (registration.endpoint == null || isDistributorRefreshDue(registration.clientSecret)) {
-                log.i { "Refreshing UnifiedPush endpoint for ${registration.sessionId}" }
-                markDistributorRefreshed(registration.clientSecret)
-                UnifiedPush.register(RevengeApplication.instance, instance = registration.clientSecret)
-            }
-            if (registration.endpoint == null) {
-                succeeded = false
-            } else if (!registerHomeserverPush(registration.clientSecret, force = true)) {
-                succeeded = false
+        PushRegistrationPolicy.planRepairs(notifiable, local, server, lastRefresh, now).forEach { repair ->
+            when (repair) {
+                is PushRepair.CreateRegistration -> Unit
+                is PushRepair.RequestEndpoint -> {
+                    log.i { "Refreshing UnifiedPush endpoint for ${repair.sessionId}" }
+                    markDistributorRefreshed(repair.instance)
+                    UnifiedPush.register(RevengeApplication.instance, instance = repair.instance)
+                    if (local.first { it.instance == repair.instance }.endpoint == null) succeeded = false
+                }
+                is PushRepair.SetServerPusher -> {
+                    if (server.containsKey(repair.sessionId)) {
+                        log.w { "Homeserver is not pushing to the saved endpoint for ${repair.sessionId}, setting it again" }
+                    }
+                    if (!registerHomeserverPush(repair.instance, force = true)) succeeded = false
+                }
             }
         }
+        recordHealth(PushRegistrationPolicy.unhealthySessions(notifiable, local, server), now)
         return succeeded
     }
 
@@ -237,56 +252,107 @@ object AndroidPushRegistrationHandler {
         }
     }
 
-    private fun isDistributorRefreshDue(instance: String): Boolean {
-        val last = distributorRefreshPrefs.getLong(instance, 0L)
-        return System.currentTimeMillis() - last >= DISTRIBUTOR_REFRESH_INTERVAL_MS
-    }
+    private fun lastDistributorRefresh(instance: String): Long? =
+        distributorRefreshPrefs.getLong(instance, 0L).takeIf { it > 0L }
 
     private fun markDistributorRefreshed(instance: String) {
         distributorRefreshPrefs.edit().putLong(instance, System.currentTimeMillis()).apply()
     }
 
     /**
-     * The distributor could not (re)register [instance]. Keep the local registration: if it
-     * has an endpoint, the homeserver still pushes to it, and dropping the row made Kite
-     * ignore every push. Registrations without an endpoint are retried by the foreground
-     * loop and the background health check.
+     * The distributor could not (re)register [instance]. Policy says keep the registration:
+     * if it has an endpoint, the homeserver still pushes to it, and dropping the row made
+     * Kite ignore every push. The health check retries the refresh.
      */
     fun onRegistrationFailed(reason: FailedReason, instance: String) {
         scope.launch(Dispatchers.IO) {
             val registration = pushDao.getPushRegistration(instance) ?: return@launch
+            if (PushRegistrationPolicy.deleteOnRegistrationFailed()) {
+                unregisterPush(registration, unregisterUnifiedPush = false)
+                return@launch
+            }
             log.w {
                 "Keeping push registration for ${registration.sessionId} after $reason, " +
                     "endpoint=${if (registration.endpoint == null) "none" else "kept"}"
             }
-            // Let the next health check try again rather than waiting a full day.
             distributorRefreshPrefs.edit().remove(instance).apply()
         }
     }
 
     /**
-     * A push arrived for an instance with no registration. Older builds deleted the
-     * registration after a failed refresh while the distributor and the homeserver kept
-     * using it. If exactly one signed-in account has no registration, the instance must
-     * be that account's: restore the row so this and later pushes are delivered.
+     * A push arrived through an instance with no saved registration, so the distributor and
+     * the homeserver still use it. Restore the row when the account is certain; otherwise
+     * tell the user right away rather than dropping their messages silently.
      */
     suspend fun adoptOrphanedInstance(instance: String): String? {
         if (!RevengePrefs.getSetting(ScPrefs.PUSH_NOTIFICATIONS)) return null
-        pushDao.getSessionId(instance)?.let { return it }
-        val registeredSessions = pushDao.getPushRegistrations().map { it.sessionId }.toSet()
-        val candidates = RevengeAppGraph.sessionStore.getAllSessions()
-            .map { it.userId }
-            .filter { it !in registeredSessions }
-        val sessionId = candidates.singleOrNull() ?: run {
-            log.w { "Cannot adopt push instance=$instance, ${candidates.size} candidate sessions" }
+        val registrations = pushDao.getPushRegistrations()
+        val local = registrations.map { LocalPushRegistration(it.sessionId, it.clientSecret, it.endpoint) }
+        val signedIn = RevengeAppGraph.sessionStore.getAllSessions().map { it.userId }
+        val sessionId = PushRegistrationPolicy.accountForOrphanedInstance(instance, signedIn, local) ?: run {
+            log.e { "Dropped a push for unknown instance=$instance among ${signedIn.size} accounts" }
+            notifyPushProblem()
             return null
         }
-        log.i { "Adopting orphaned push instance=$instance for $sessionId" }
-        pushDao.insertPushRegistration(PushRegistrationEntity(sessionId = sessionId, clientSecret = instance))
-        // Fetch the current endpoint so the row and the homeserver pusher line up again.
-        markDistributorRefreshed(instance)
-        UnifiedPush.register(RevengeApplication.instance, instance = instance)
+        if (local.none { it.instance == instance }) {
+            log.i { "Adopting orphaned push instance=$instance for $sessionId" }
+            pushDao.insertPushRegistration(PushRegistrationEntity(sessionId = sessionId, clientSecret = instance))
+            markDistributorRefreshed(instance)
+            UnifiedPush.register(RevengeApplication.instance, instance = instance)
+        }
         return sessionId
+    }
+
+    private suspend fun fetchServerPushers(sessionId: String): List<ServerPusher>? = withContext(Dispatchers.IO) {
+        val session = RevengeAppGraph.sessionStore.getSession(sessionId) ?: return@withContext null
+        val request = Request.Builder()
+            .url(session.homeserverUrl.trimEnd('/') + "/_matrix/client/v3/pushers")
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .get()
+            .build()
+        runCatching {
+            RevengeOkHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val body = response.body?.string() ?: return@use null
+                Json.parseToJsonElement(body).jsonObject["pushers"]?.jsonArray?.mapNotNull { element ->
+                    val pusher = element.jsonObject
+                    if (pusher["app_id"]?.jsonPrimitive?.content != pushAppId) return@mapNotNull null
+                    val pushKey = pusher["pushkey"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val instance = pusher["data"]?.jsonObject?.get("default_payload")
+                        ?.jsonObject?.get("cs")?.jsonPrimitive?.content
+                    ServerPusher(pushKey, instance)
+                }
+            }
+        }.onFailure { log.w("Could not read pushers for $sessionId", it) }.getOrNull()
+    }
+
+    /** Remember since when each account has been unhealthy, and alert once if it stays that way. */
+    private fun recordHealth(unhealthy: Set<String>, now: Long) {
+        val editor = healthPrefs.edit()
+        healthPrefs.all.keys.filter { it.removePrefix(ALERTED_PREFIX) !in unhealthy }.forEach { editor.remove(it) }
+        var alert = false
+        unhealthy.forEach { sessionId ->
+            val since = healthPrefs.getLong(sessionId, now)
+            if (!healthPrefs.contains(sessionId)) editor.putLong(sessionId, now)
+            val alerted = healthPrefs.contains(ALERTED_PREFIX + sessionId)
+            if (!alerted && PushRegistrationPolicy.shouldAlert(since, now)) {
+                editor.putBoolean(ALERTED_PREFIX + sessionId, true)
+                alert = true
+            }
+        }
+        editor.apply()
+        if (unhealthy.isNotEmpty()) log.w { "Push registration unhealthy for ${unhealthy.size} accounts" }
+        if (alert) notifyPushProblem()
+    }
+
+    private fun notifyPushProblem() {
+        scope.launch {
+            platformNotify(
+                NotificationId.AppMessage(PUSH_HEALTH_NOTIFICATION),
+                title = "Kite notifications need repair",
+                message = "Kite lost its push registration and couldn't restore it. Open Kite to set notifications up again.",
+            )
+        }
     }
 
     fun onPushUnregistered(instance: String) {
