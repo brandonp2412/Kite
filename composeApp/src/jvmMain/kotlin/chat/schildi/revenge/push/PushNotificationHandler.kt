@@ -47,10 +47,16 @@ object PushNotificationHandler {
 
     private val pushDao = revengeDatabase.pushNotificationDao()
 
+    /** Platform hook to recover the session for a push whose registration was lost. */
+    @Volatile
+    var unknownInstanceRecovery: (suspend (String) -> String?)? = null
 
     fun onPushReceived(content: ByteArray, instance: String) {
         scope.launch {
             val sessionId = pushDao.getSessionId(instance)
+                ?: runCatching { unknownInstanceRecovery?.invoke(instance) }
+                    .onFailure { log.e("Could not recover push instance $instance", it) }
+                    .getOrNull()
             val payload = deserializeUnifiedPushPayload(content)
             if (sessionId == null) {
                 log.w { "Ignoring push payload for unknown session via $instance" }

@@ -19,7 +19,9 @@ class PushServiceImpl : PushService() {
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
         log.e { "UnifiedPush registration failed: $reason" }
-        AndroidPushRegistrationHandler.onPushUnregistered(instance)
+        // A failed refresh does not invalidate the endpoint we already have, so keep the
+        // registration. Deleting it here made every later push arrive for an unknown session.
+        AndroidPushRegistrationHandler.onRegistrationFailed(reason, instance)
     }
 
     override fun onUnregistered(instance: String) {
