@@ -2,6 +2,7 @@ package chat.schildi.revenge.push
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
+import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.UnifiedPush
 import org.unifiedpush.android.connector.data.PushEndpoint
 import java.net.URI
@@ -62,8 +64,16 @@ object AndroidPushRegistrationHandler {
 
     private val deviceName = platformDeviceName ?: "Android"
 
+    private const val DISTRIBUTOR_REFRESH_PREFS = "kite_push_distributor_refresh"
+    private const val DISTRIBUTOR_REFRESH_INTERVAL_MS = 24L * 60 * 60 * 1000
+
+    private val distributorRefreshPrefs by lazy {
+        RevengeApplication.instance.getSharedPreferences(DISTRIBUTOR_REFRESH_PREFS, Context.MODE_PRIVATE)
+    }
+
     fun launch() {
         if (!isLaunched.exchange(true)) {
+            PushNotificationHandler.unknownInstanceRecovery = ::adoptOrphanedInstance
             loopRegisterUnifiedPush()
             scope.launch {
                 runCatching { repairSavedRegistrations() }
@@ -86,11 +96,16 @@ object AndroidPushRegistrationHandler {
         }
         var succeeded = true
         registrations.forEach { registration ->
-            // Re-register with the distributor as well as Matrix. The gateway may have
-            // rejected an expired FCM token; reasserting that token on Matrix alone
-            // cannot recover delivery. UnifiedPush reports the current endpoint asynchronously.
-            log.i { "Refreshing UnifiedPush endpoint for ${registration.sessionId}" }
-            UnifiedPush.register(RevengeApplication.instance, instance = registration.clientSecret)
+            // Refresh the distributor token once a day, or when there is no endpoint.
+            // The gateway may have rejected an expired FCM token, and reasserting that token
+            // on Matrix alone cannot recover delivery. Doing it on every process start
+            // (including each push wake-up) asked Play Services for a token far too often,
+            // and each failed request used to delete the local registration.
+            if (registration.endpoint == null || isDistributorRefreshDue(registration.clientSecret)) {
+                log.i { "Refreshing UnifiedPush endpoint for ${registration.sessionId}" }
+                markDistributorRefreshed(registration.clientSecret)
+                UnifiedPush.register(RevengeApplication.instance, instance = registration.clientSecret)
+            }
             if (registration.endpoint == null) {
                 succeeded = false
             } else if (!registerHomeserverPush(registration.clientSecret, force = true)) {
@@ -220,6 +235,58 @@ object AndroidPushRegistrationHandler {
                 unregisterPushOnHomeserver(previous)
             }
         }
+    }
+
+    private fun isDistributorRefreshDue(instance: String): Boolean {
+        val last = distributorRefreshPrefs.getLong(instance, 0L)
+        return System.currentTimeMillis() - last >= DISTRIBUTOR_REFRESH_INTERVAL_MS
+    }
+
+    private fun markDistributorRefreshed(instance: String) {
+        distributorRefreshPrefs.edit().putLong(instance, System.currentTimeMillis()).apply()
+    }
+
+    /**
+     * The distributor could not (re)register [instance]. Keep the local registration: if it
+     * has an endpoint, the homeserver still pushes to it, and dropping the row made Kite
+     * ignore every push. Registrations without an endpoint are retried by the foreground
+     * loop and the background health check.
+     */
+    fun onRegistrationFailed(reason: FailedReason, instance: String) {
+        scope.launch(Dispatchers.IO) {
+            val registration = pushDao.getPushRegistration(instance) ?: return@launch
+            log.w {
+                "Keeping push registration for ${registration.sessionId} after $reason, " +
+                    "endpoint=${if (registration.endpoint == null) "none" else "kept"}"
+            }
+            // Let the next health check try again rather than waiting a full day.
+            distributorRefreshPrefs.edit().remove(instance).apply()
+        }
+    }
+
+    /**
+     * A push arrived for an instance with no registration. Older builds deleted the
+     * registration after a failed refresh while the distributor and the homeserver kept
+     * using it. If exactly one signed-in account has no registration, the instance must
+     * be that account's: restore the row so this and later pushes are delivered.
+     */
+    suspend fun adoptOrphanedInstance(instance: String): String? {
+        if (!RevengePrefs.getSetting(ScPrefs.PUSH_NOTIFICATIONS)) return null
+        pushDao.getSessionId(instance)?.let { return it }
+        val registeredSessions = pushDao.getPushRegistrations().map { it.sessionId }.toSet()
+        val candidates = RevengeAppGraph.sessionStore.getAllSessions()
+            .map { it.userId }
+            .filter { it !in registeredSessions }
+        val sessionId = candidates.singleOrNull() ?: run {
+            log.w { "Cannot adopt push instance=$instance, ${candidates.size} candidate sessions" }
+            return null
+        }
+        log.i { "Adopting orphaned push instance=$instance for $sessionId" }
+        pushDao.insertPushRegistration(PushRegistrationEntity(sessionId = sessionId, clientSecret = instance))
+        // Fetch the current endpoint so the row and the homeserver pusher line up again.
+        markDistributorRefreshed(instance)
+        UnifiedPush.register(RevengeApplication.instance, instance = instance)
+        return sessionId
     }
 
     fun onPushUnregistered(instance: String) {
