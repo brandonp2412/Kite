@@ -10,7 +10,7 @@ private data class KiteInboxSearchMatch<T>(
 /**
  * Keeps Kite's personal inbox space-free, with pinned rooms first and other rooms
  * newest-first within priority groups, independent of Revenge's SDK-level unread grouping. Search matches
- * still rank by name position, then recency, without introducing UI-owned state.
+ * rank newest first, then by name position, without introducing UI-owned state.
  */
 internal fun <T> filterKiteInboxItems(
     items: Iterable<T>,
@@ -61,9 +61,9 @@ internal fun <T> filterKiteInboxItems(
         }
     }.sortedWith(
         compareBy<KiteInboxSearchMatch<T>>(
-            { it.matchIndex },
             { it.latestEventTimestamp == null },
             { it.latestEventTimestamp?.let { timestamp -> -timestamp } },
+            { it.matchIndex },
             { it.sessionOrder },
         ),
     ).map { it.item }

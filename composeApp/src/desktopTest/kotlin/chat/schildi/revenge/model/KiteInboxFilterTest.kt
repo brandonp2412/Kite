@@ -89,7 +89,7 @@ class KiteInboxFilterTest {
     }
 
     @Test
-    fun searchRanksMatchPositionThenActivityThenSessionOrder() {
+    fun searchRanksActivityThenMatchPositionThenSessionOrder() {
         val items = listOf(
             Item("late-match", "My Kite", latestEventTimestamp = 500, sessionOrder = 0),
             Item("older", "Kite old", latestEventTimestamp = 100, sessionOrder = 0),
@@ -100,11 +100,11 @@ class KiteInboxFilterTest {
 
         assertEquals(
             listOf(
+                "late-match",
                 "same-time-first-session",
                 "newer",
                 "older",
                 "no-time",
-                "late-match",
             ),
             filter(items, "kite").map(Item::id),
         )
