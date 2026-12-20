@@ -128,6 +128,7 @@ fun AudioLikeMessage(
             0.dp
         },
         allowTimestampOverlay = details?.waveform.isNullOrEmpty() && messageMetadata?.preFormattedContent?.allowTimestampOverlay() != false,
+        timestampBeside = !details?.waveform.isNullOrEmpty() && messageMetadata?.preFormattedContent == null && inReplyTo == null,
     ) {
         inReplyTo?.let {
             ReplyContent(it, threadInfo)

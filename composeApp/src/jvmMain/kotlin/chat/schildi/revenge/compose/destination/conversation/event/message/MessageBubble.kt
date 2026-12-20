@@ -95,6 +95,7 @@ fun MessageBubble(
     stableTextHeight: Boolean = false,
     stableTextLayoutKey: Any? = null,
     tightTextWidth: Boolean = false,
+    timestampBeside: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // Bypass double message bubble when nested in a reply
@@ -205,6 +206,18 @@ fun MessageBubble(
                         }
                     }
                 }
+            } else if (timestampBeside) {
+                // Single-row content (voice waveform): status sits in a gutter at the
+                // row's end, vertically centred, so it never adds a blank footer row.
+                TimestampBesideLayout(
+                    horizontalPadding = Dimens.Conversation.timestampHorizontalPaddingToText,
+                    content = {
+                        Column(verticalArrangement = verticalArrangement, content = content)
+                    },
+                    overlay = {
+                        TimestampContent(timestamp, reserveSendingSpace = isOwn, withBackground = false)
+                    },
+                )
             } else TimestampOverlayLayout(
                 contentTextLayoutResult = contentTextLayoutResult,
                 allowTimestampOverlay = allowTimestampOverlay,

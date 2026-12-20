@@ -81,6 +81,34 @@ fun TimestampBelowLayout(
 }
 
 /**
+ * Status beside single-row content, vertically centred at its end. Keeps the
+ * reserved (possibly invisible) status slot from adding a row below.
+ */
+@Composable
+fun TimestampBesideLayout(
+    horizontalPadding: Dp,
+    content: @Composable () -> Unit,
+    overlay: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gapPx = with(LocalDensity.current) { horizontalPadding.roundToPx() }
+    Layout(modifier = modifier, content = { content(); overlay() }) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val overlayPlaceable = measurables.getOrNull(1)?.measure(loose)
+        val reserved = overlayPlaceable?.let { it.width + gapPx } ?: 0
+        val contentPlaceable = measurables.first().measure(
+            loose.copy(maxWidth = (constraints.maxWidth - reserved).coerceAtLeast(0))
+        )
+        val width = max(contentPlaceable.width + reserved, constraints.minWidth)
+        val height = max(max(contentPlaceable.height, overlayPlaceable?.height ?: 0), constraints.minHeight)
+        layout(width, height) {
+            contentPlaceable.place(0, (height - contentPlaceable.height) / 2)
+            overlayPlaceable?.place(width - overlayPlaceable.width, (height - overlayPlaceable.height) / 2)
+        }
+    }
+}
+
+/**
  * Timestamp overlay layout that just always overlays, suitable if the main content does not feature any text in the
  * region of the timestamp overlay.
  */
