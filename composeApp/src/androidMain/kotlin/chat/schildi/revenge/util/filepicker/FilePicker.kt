@@ -35,6 +35,8 @@ actual object FilePicker {
                 AttachmentPickerKind.FILE -> requestDocument(windowId, arrayOf("*/*"))
                 AttachmentPickerKind.GALLERY -> requestDocument(windowId, arrayOf("image/*", "video/*"))
                 AttachmentPickerKind.CAMERA -> requestCamera(windowId)
+                // Recording happens in the composer, not in a picker.
+                AttachmentPickerKind.VOICE -> Result.success(null)
             }
         } catch (exception: CancellationException) {
             throw exception
@@ -169,12 +171,39 @@ internal object ComposerAttachmentCache {
 internal class AndroidFilePickerLauncher(activity: ComponentActivity) {
     private var pendingDocumentRequest: CancellableContinuation<Uri?>? = null
     private var pendingCameraRequest: CancellableContinuation<Boolean>? = null
+    private var pendingPermissionRequest: CancellableContinuation<Boolean>? = null
 
     private val documentLauncher = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         takePendingDocumentRequest()?.resume(uri)
     }
     private val cameraLauncher = activity.registerForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
         takePendingCameraRequest()?.resume(captured)
+    }
+
+    private val permissionLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        takePendingPermissionRequest()?.resume(granted)
+    }
+
+    suspend fun requestPermission(permission: String): Boolean = suspendCancellableCoroutine { continuation ->
+        synchronized(this) {
+            check(pendingPermissionRequest == null) { "A permission request is already open for this window" }
+            pendingPermissionRequest = continuation
+        }
+        continuation.invokeOnCancellation {
+            synchronized(this) {
+                if (pendingPermissionRequest === continuation) pendingPermissionRequest = null
+            }
+        }
+        try {
+            permissionLauncher.launch(permission)
+        } catch (throwable: Throwable) {
+            synchronized(this) {
+                if (pendingPermissionRequest === continuation) pendingPermissionRequest = null
+            }
+            continuation.resumeWith(Result.failure(throwable))
+        }
     }
 
     suspend fun requestDocument(mimeTypes: Array<String>): Uri? = suspendCancellableCoroutine { continuation ->
@@ -224,10 +253,15 @@ internal class AndroidFilePickerLauncher(activity: ComponentActivity) {
     fun close() {
         takePendingDocumentRequest()?.cancel(CancellationException("The attachment picker activity was destroyed"))
         takePendingCameraRequest()?.cancel(CancellationException("The attachment picker activity was destroyed"))
+        takePendingPermissionRequest()?.cancel(CancellationException("The permission request activity was destroyed"))
     }
 
     private fun takePendingDocumentRequest(): CancellableContinuation<Uri?>? = synchronized(this) {
         pendingDocumentRequest.also { pendingDocumentRequest = null }
+    }
+
+    private fun takePendingPermissionRequest(): CancellableContinuation<Boolean>? = synchronized(this) {
+        pendingPermissionRequest.also { pendingPermissionRequest = null }
     }
 
     private fun takePendingCameraRequest(): CancellableContinuation<Boolean>? = synchronized(this) {

@@ -13,6 +13,7 @@ import io.element.android.libraries.matrix.api.room.IntentionalMention
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
 
 sealed interface ComposerSuggestion {
     val value: String
@@ -96,6 +97,12 @@ data class ComposerRoomInfo(
     val canSendStickers: Boolean,
 )
 
+/** A voice message being recorded in the composer. */
+data class VoiceRecordingState(
+    val elapsed: Duration,
+    val levels: ImmutableList<Float>,
+)
+
 interface ComposerViewModel {
     val composerState: StateFlow<ComposerState>
     val isSendInProgress: StateFlow<Boolean>
@@ -115,6 +122,10 @@ interface ComposerViewModel {
         kind: AttachmentPickerKind = AttachmentPickerKind.FILE,
     ): ActionResult
     fun clearAttachment()
+    val voiceRecording: StateFlow<VoiceRecordingState?>
+    fun startVoiceRecording(context: ActionContext): ActionResult
+    fun sendVoiceRecording(context: ActionContext): ActionResult
+    fun cancelVoiceRecording()
     fun onConfirmSuggestion(suggestion: ComposerSuggestion): Boolean
     fun updateDraftTheme(theme: DraftTheme)
 }

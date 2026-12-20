@@ -7,6 +7,7 @@ enum class AttachmentPickerKind {
     CAMERA,
     FILE,
     GALLERY,
+    VOICE,
 }
 
 data class FilePickerResult(

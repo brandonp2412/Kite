@@ -1,5 +1,16 @@
 package chat.schildi.revenge.model.conversation
 
+import chat.schildi.revenge.model.VoiceRecordingState
+import chat.schildi.revenge.util.voice.RecordedVoiceMessage
+import chat.schildi.revenge.util.voice.VoiceRecorder
+import chat.schildi.revenge.util.voice.VoiceRecordingSession
+import chat.schildi.revenge.util.voice.VoiceWaveform
+import io.element.android.libraries.matrix.api.media.AudioInfo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -315,6 +326,9 @@ data class FullyReadEventState(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+private const val LIVE_VOICE_LEVELS = 120
+private val MIN_VOICE_MESSAGE_DURATION = 700.milliseconds
+
 class ConversationViewModel(
     override val sessionId: SessionId,
     override val roomId: RoomId,
@@ -589,6 +603,7 @@ class ConversationViewModel(
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     override fun onCleared() {
+        cancelVoiceRecording()
         if (shouldSendTypingIndicators.value) {
             val room = joinedRoom.value
             if (room != null) {
@@ -1342,6 +1357,125 @@ class ConversationViewModel(
             )?.takeIf { !it.isEmpty() }
         }
         removedAttachment?.deleteIfAppOwned()
+    }
+
+    private val voiceRecordingLock = Any()
+    private var voiceSession: VoiceRecordingSession? = null
+    private var voiceTicker: Job? = null
+    private val voiceLevels = ArrayList<Float>()
+    private val _voiceRecording = MutableStateFlow<VoiceRecordingState?>(null)
+    override val voiceRecording = _voiceRecording.asStateFlow()
+
+    override fun startVoiceRecording(context: ActionContext): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
+        if (_voiceRecording.value != null) return ActionResult.Inapplicable
+        return context.launchActionAsync("voiceRecording", viewModelScope, Dispatchers.IO) {
+            val session = VoiceRecorder.start(context.windowId).getOrElse {
+                log.w("Failed to start voice recording", it)
+                return@launchActionAsync ActionResult.Failure(it.message ?: "Could not start recording")
+            }
+            val startedAt = TimeSource.Monotonic.markNow()
+            synchronized(voiceRecordingLock) {
+                if (voiceSession != null) {
+                    session.cancel()
+                    return@launchActionAsync ActionResult.Inapplicable
+                }
+                voiceSession = session
+                voiceLevels.clear()
+                _voiceRecording.value = VoiceRecordingState(Duration.ZERO, persistentListOf())
+                voiceTicker = viewModelScope.launch(Dispatchers.IO) {
+                    while (isActive) {
+                        delay(VoiceWaveform.SAMPLE_INTERVAL_MS)
+                        val level = session.pollAmplitude()
+                        synchronized(voiceRecordingLock) {
+                            if (voiceSession !== session) return@launch
+                            voiceLevels.add(level)
+                            _voiceRecording.value = VoiceRecordingState(
+                                elapsed = startedAt.elapsedNow(),
+                                levels = voiceLevels.takeLast(LIVE_VOICE_LEVELS).toImmutableList(),
+                            )
+                        }
+                    }
+                }
+            }
+            ActionResult.Success()
+        }
+    }
+
+    private fun takeVoiceSession(): Pair<VoiceRecordingSession, List<Float>>? = synchronized(voiceRecordingLock) {
+        val session = voiceSession ?: return null
+        voiceSession = null
+        voiceTicker?.cancel()
+        voiceTicker = null
+        _voiceRecording.value = null
+        session to voiceLevels.toList().also { voiceLevels.clear() }
+    }
+
+    override fun cancelVoiceRecording() {
+        takeVoiceSession()?.first?.cancel()
+    }
+
+    override fun sendVoiceRecording(context: ActionContext): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
+        val (session, levels) = takeVoiceSession() ?: return ActionResult.Inapplicable
+        val currentTimeline = activeTimeline.value
+        if (currentTimeline == null) {
+            session.cancel()
+            return ActionResult.Failure("No timeline available for chat")
+        }
+        val inReplyTo = (composerState.value as? DraftValue)?.inReplyTo?.eventId
+        return context.launchActionAsync("sendVoiceMessage", GlobalActionsScope, Dispatchers.IO) {
+            val recording = session.stop().getOrElse {
+                log.w("Failed to finish voice recording", it)
+                return@launchActionAsync ActionResult.Failure(it.message ?: "Could not finish recording")
+            }
+            val recordingDir = recording.file.parentFile
+            if (recording.duration < MIN_VOICE_MESSAGE_DURATION) {
+                recordingDir?.deleteRecursively()
+                return@launchActionAsync ActionResult.Failure("The recording was too short")
+            }
+            sendRecordedVoiceMessage(currentTimeline, recording, levels, inReplyTo)
+        }
+    }
+
+    private suspend fun sendRecordedVoiceMessage(
+        timeline: Timeline,
+        recording: RecordedVoiceMessage,
+        levels: List<Float>,
+        inReplyTo: EventId?,
+    ): ActionResult {
+        val recordingDir = recording.file.parentFile
+        val result = timeline.sendVoiceMessage(
+            file = recording.file,
+            audioInfo = AudioInfo(
+                duration = recording.duration,
+                size = recording.file.length(),
+                mimetype = recording.mimeType,
+            ),
+            waveform = VoiceWaveform.downsample(levels),
+            inReplyToEventId = inReplyTo,
+        )
+        val uploadHandler = result.getOrElse {
+            log.w("Failed to send voice message in $roomId", it)
+            recordingDir?.deleteRecursively()
+            return ActionResult.Failure("Failed to send voice message")
+        }
+        if (inReplyTo != null && draftKey != null) {
+            DraftRepo.update(draftKey) { draft ->
+                if (draft?.inReplyTo?.eventId == inReplyTo) {
+                    draft.copy(inReplyTo = null).takeIf { !it.isEmpty() }
+                } else {
+                    draft
+                }
+            }
+        }
+        GlobalActionsScope.launch(Dispatchers.IO) {
+            uploadHandler.await()
+                .onSuccess { recordingDir?.deleteRecursively() }
+                .onFailure { log.w("Failed to upload voice message in $roomId; retaining file for retry", it) }
+        }
+        platformOnMessageSent(sessionId, roomId)
+        return ActionResult.Success()
     }
 
     private fun Result<MediaUploadHandler>.scheduleAttachmentCleanup(
@@ -2102,6 +2236,9 @@ class ConversationViewModel(
         viewModelScope,
         Dispatchers.IO
     ) {
+        if (kind == AttachmentPickerKind.VOICE) {
+            return@launchActionAsync startVoiceRecording(context)
+        }
         val fileResult = FilePicker.requestFilePicker(
             getString(Res.string.action_add_attachment),
             context.windowId,

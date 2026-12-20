@@ -136,6 +136,7 @@ fun ComposerRow(
     val composerInfo = viewModel.composerRoomInfo.collectAsState().value
     val isSendInProgress = viewModel.isSendInProgress.collectAsState().value || retained
     var showAttachmentPicker by remember { mutableStateOf(false) }
+    val voiceRecording = viewModel.voiceRecording.collectAsState().value
     var isFocused by remember { mutableStateOf(false) }
     val draftTheme = MaterialTheme.scExposures.draftTheme
     LaunchedEffect(draftTheme) {
@@ -145,7 +146,13 @@ fun ComposerRow(
         val actionContext = currentActionContext()
         ComposerAttachmentPicker(
             availableKinds = availableAttachmentPickerKinds,
-            onPick = { viewModel.launchAttachmentPicker(actionContext, it) },
+            onPick = {
+                if (it == AttachmentPickerKind.VOICE) {
+                    viewModel.startVoiceRecording(actionContext)
+                } else {
+                    viewModel.launchAttachmentPicker(actionContext, it)
+                }
+            },
             onDismiss = { showAttachmentPicker = false },
         )
     }
@@ -250,7 +257,13 @@ fun ComposerRow(
                     )
                 }
 
-                Row(
+                if (voiceRecording != null) {
+                    ComposerVoiceRecordingRow(
+                        state = voiceRecording,
+                        onDiscard = viewModel::cancelVoiceRecording,
+                        onSend = { viewModel.sendVoiceRecording(actionContext) },
+                    )
+                } else Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp),
@@ -488,8 +501,9 @@ private fun ComposerModeHeader(
 }
 
 @Composable
-private fun ComposerSendButton(
+internal fun ComposerSendButton(
     enabled: Boolean,
+    contentDescription: String = stringResource(Res.string.action_send),
     onClick: () -> Unit,
 ) {
     val containerColor = if (enabled) {
@@ -502,7 +516,7 @@ private fun ComposerSendButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    WithTooltip(stringResource(Res.string.action_send)) {
+    WithTooltip(contentDescription) {
         IconButton(
             onClick = onClick,
             enabled = enabled,
@@ -513,7 +527,7 @@ private fun ComposerSendButton(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Send,
-                contentDescription = stringResource(Res.string.action_send),
+                contentDescription = contentDescription,
                 modifier = Modifier.size(22.dp),
                 tint = contentColor,
             )

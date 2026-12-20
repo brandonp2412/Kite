@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Icon
@@ -31,11 +32,13 @@ import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_attachment_camera
 import shire.res.generated.resources.action_attachment_file
 import shire.res.generated.resources.action_attachment_gallery
+import shire.res.generated.resources.action_attachment_voice
 
 private val AttachmentActionShape = CircleShape
 private val AttachmentActionOrder = listOf(
     AttachmentPickerKind.CAMERA,
     AttachmentPickerKind.FILE,
+    AttachmentPickerKind.VOICE,
 )
 
 @Composable
@@ -62,11 +65,13 @@ internal fun ComposerAttachmentPicker(
                             AttachmentPickerKind.CAMERA -> stringResource(Res.string.action_attachment_camera)
                             AttachmentPickerKind.FILE -> stringResource(Res.string.action_attachment_file)
                             AttachmentPickerKind.GALLERY -> stringResource(Res.string.action_attachment_gallery)
+                            AttachmentPickerKind.VOICE -> stringResource(Res.string.action_attachment_voice)
                         }
                         val icon = when (kind) {
                             AttachmentPickerKind.CAMERA -> Icons.Default.CameraAlt
                             AttachmentPickerKind.FILE -> Icons.Default.UploadFile
                             AttachmentPickerKind.GALLERY -> Icons.Default.PhotoLibrary
+                            AttachmentPickerKind.VOICE -> Icons.Default.Mic
                         }
                         Column(
                             modifier = Modifier.weight(1f),

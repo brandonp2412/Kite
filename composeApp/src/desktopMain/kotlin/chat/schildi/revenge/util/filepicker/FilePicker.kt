@@ -2,6 +2,7 @@ package chat.schildi.revenge.util.filepicker
 
 import chat.schildi.revenge.WindowId
 import chat.schildi.revenge.dbus.FreedesktopPortal
+import chat.schildi.revenge.util.voice.VoiceRecorder
 import chat.schildi.lib.util.OperatingSystem
 import chat.schildi.lib.util.SystemInfo
 import kotlinx.coroutines.Dispatchers
@@ -10,10 +11,13 @@ import kotlinx.coroutines.withContext
 import java.awt.FileDialog
 import java.awt.Frame
 
-actual val availableAttachmentPickerKinds: Set<AttachmentPickerKind> = setOf(
-    AttachmentPickerKind.FILE,
-    AttachmentPickerKind.GALLERY,
-)
+actual val availableAttachmentPickerKinds: Set<AttachmentPickerKind> by lazy {
+    buildSet {
+        add(AttachmentPickerKind.FILE)
+        add(AttachmentPickerKind.GALLERY)
+        if (VoiceRecorder.isSupported) add(AttachmentPickerKind.VOICE)
+    }
+}
 
 actual object FilePicker {
 
