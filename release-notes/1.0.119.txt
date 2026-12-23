@@ -1,0 +1,1 @@
+Record and send voice messages from the attachment menu with delivery status centred beside the waveform. Chat search keeps undecrypted chats in date order and refreshes previews after decrypt; room details return to inbox and push registrations stop silently dropping.
