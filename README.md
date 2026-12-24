@@ -1,37 +1,52 @@
+<div align="center">
+  <img src="docs/readme-icon.png" alt="Kite app icon" width="112" />
+
 # Kite
 
-Kite is a fast, native [Matrix](https://matrix.org/) messenger for Android and desktop, built with Kotlin/Compose and the Matrix Rust SDK.
+**A fast, native Matrix messenger.**
 
-Kite is a fork of [SchildiChat Revenge](https://github.com/SchildiChat/schildi-revenge). We retain upstream authorship and source licensing; the Kite-specific design and development live in this repository.
+For Android and desktop, built with Kotlin/Compose and the Matrix Rust SDK.
 
-## Screenshots
-
-| Inbox | Conversation | Reactions | Attachments |
-| --- | --- | --- | --- |
-| ![Kite inbox](metadata/en-US/images/phoneScreenshots/1_en-US.png) | ![Direct chat](metadata/en-US/images/phoneScreenshots/2_en-US.png) | ![Quick reactions](metadata/en-US/images/phoneScreenshots/3_en-US.png) | ![Attachment picker](metadata/en-US/images/phoneScreenshots/8_en-US.png) |
-
-The [screenshot gallery](https://brandonp2412.github.io/Kite/) contains genuine Android captures of Kite, using isolated fictional Matrix accounts. Exactly eight are selected for Fastlane/Play. See [capture instructions](screenshots/README.md).
+<p>
+  <a href="https://f-droid.org/packages/app.kite/"><img src="docs/get-it-on-fdroid.png" alt="Get it on F-Droid" height="80" /></a>
+  <a href="https://github.com/brandonp2412/Kite/releases/latest"><img src="docs/get-it-on-github.svg" alt="Get it on GitHub" height="80" /></a>
+</p>
+</div>
 
 ## Features
 
-- Encrypted Matrix messaging, reactions, media and formatted messages
-- Multiple accounts and a unified inbox
-- Native Android and desktop clients
-- Keyboard navigation and customizable shortcuts
-- Local message previews and search
+- Encrypted messages, reactions, media and formatted text
+- Multiple accounts in one inbox
+- Search and message previews
+- Keyboard navigation and custom shortcuts on desktop
 
-Kite is under active development; not every Matrix feature is supported yet.
+Kite is under active development, so some Matrix features are still missing.
 
-## Downloads
+## Screenshots
 
-[GitHub releases](https://github.com/brandonp2412/Kite/releases) contain signed, architecture-specific Android APKs. Select the APK for your device (most current phones use `arm64-v8a`).
+<p align="center">
+  <img src="metadata/en-US/images/phoneScreenshots/1_en-US.png" alt="Kite inbox with direct chats and groups" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/2_en-US.png" alt="Direct chat in Kite" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/3_en-US.png" alt="Quick reactions and message menu in dark mode" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/4_en-US.png" alt="Group chat in Kite" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/5_en-US.png" alt="Photo shared in a chat" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/6_en-US.png" alt="Searching chats" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/7_en-US.png" alt="Kite settings" width="200" />
+  <img src="metadata/en-US/images/phoneScreenshots/8_en-US.png" alt="Attachment picker in dark mode" width="200" />
+</p>
 
-## Build
+[View all screenshots](https://brandonp2412.github.io/Kite/)
 
-See [upstream documentation](https://github.com/SchildiChat/schildi-revenge) for the native Rust SDK toolchain. Clone recursively to include the Matrix Rust SDK submodule.
+## Build from source
 
-The public Android application ID is `app.kite`. The older local-only `app.kite.revenge.debug` installation has separate data; changing application IDs does **not** migrate account sessions. Never uninstall either installation to upgrade the other.
+```sh
+git clone --recursive https://github.com/brandonp2412/Kite
+cd Kite
+./gradlew :androidApp:assembleDebug -PandroidAbi=arm64-v8a
+```
 
-## Privacy and licensing
+See [ANDROID.md](ANDROID.md) for the required toolchain.
 
-See [license](LICENSE), and the copyright/SPDX headers in individual source files. Kite retains third-party notices, dependencies, and upstream attribution. Report bugs through [Kite issues](https://github.com/brandonp2412/Kite/issues).
+## Credits
+
+Kite is a fork of [SchildiChat Revenge](https://github.com/SchildiChat/schildi-revenge). See [LICENSE](LICENSE) and the headers in individual source files.
