@@ -3,6 +3,7 @@ package chat.schildi.revenge.compose.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.DateTimeFormat
 import chat.schildi.revenge.Destination
@@ -33,6 +35,9 @@ data class UserTimestampItem<T>(
 )
 
 private const val MAX_TOOLTIP_USERS = 20
+
+/** Keeps the who-reacted / read-receipt popup a floating card instead of spanning the screen. */
+private val USER_TIMESTAMP_LIST_MAX_WIDTH = 320.dp
 
 private fun <T>List<UserTimestampItem<T>>.tooltipTextFunction(
     prefix: String = "",
@@ -84,7 +89,8 @@ private fun <T>UserTimestampList(
     trailingItemContent: @Composable (T) -> Unit = {},
 ) {
     // TODO popups don't like lazy columns, but the fixed size is ugly too. Normal column could be expensive in huge rooms.
-    Column(modifier) {
+    // Long Matrix IDs would otherwise stretch the popup to the full window width.
+    Column(modifier.widthIn(max = USER_TIMESTAMP_LIST_MAX_WIDTH)) {
         val sortedUsers = remember(users) { users.sortedBy { it.timestamp } }
         sortedUsers.forEach { user ->
             key(user.userId) {
@@ -143,12 +149,16 @@ private fun <T> UserTimestampListItem(
                 user.displayName ?: user.userId.value,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (user.displayName != null && user.displayName != user.userId.value) {
                 Text(
                     user.userId.value,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
