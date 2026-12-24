@@ -5,7 +5,7 @@
 
 **A fast, native Matrix messenger.**
 
-For Android and desktop, built with Kotlin/Compose and the Matrix Rust SDK.
+For Android, built with Kotlin/Compose and the Matrix Rust SDK. There is a desktop version too, but you have to build it from source for now.
 
 <p>
   <a href="https://f-droid.org/packages/app.kite/"><img src="docs/get-it-on-fdroid.png" alt="Get it on F-Droid" height="80" /></a>
