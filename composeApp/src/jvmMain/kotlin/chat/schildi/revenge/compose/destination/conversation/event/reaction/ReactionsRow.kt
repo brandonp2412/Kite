@@ -19,7 +19,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.model.conversation.ConversationViewModel
 import chat.schildi.theme.LocalMessageStyle
@@ -89,8 +88,8 @@ fun ColumnScope.ReactionsRow(
                 else
                     LocalMessageStyle.current.otherSideMargin,
             ),
-        // The chips' own rings provide the gaps.
-        horizontalArrangement = Arrangement.spacedBy(0.dp, alignment),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionSpacing),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionSpacing, alignment),
     ) {
         retainedReactions.forEach { reaction ->
             key(reaction.key) {

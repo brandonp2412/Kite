@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -106,26 +105,13 @@ fun ReactionsBubble(
         Row(
             modifier
                 .background(
-                    // Same colour as the timeline behind the messages.
-                    MaterialTheme.colorScheme.surfaceContainerLow,
-                    Dimens.Conversation.reactionRingShape,
+                    if (visibleSelf) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    Dimens.Conversation.reactionShape,
                 )
-                .padding(Dimens.Conversation.reactionRingWidth)
-                .let {
-                if (visibleSelf) {
-                    it.background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        Dimens.Conversation.reactionShape,
-                    )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary,
-                            Dimens.Conversation.reactionShape,
-                        )
-                } else {
-                    it.background(MaterialTheme.colorScheme.surfaceContainerHigh, Dimens.Conversation.reactionShape)
-                }
-            }
                 .clip(Dimens.Conversation.reactionShape)
                 .keyFocusable(
                     id = focusId,
