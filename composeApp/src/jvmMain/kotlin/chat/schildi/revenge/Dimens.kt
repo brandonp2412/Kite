@@ -138,6 +138,9 @@ object Dimens {
         val reactionShape = RoundedCornerShape(16.dp)
         val reactionPaddingHorizontal = 4.dp
         val reactionPaddingVertical = 2.dp
+        val reactionElevation = 2.dp
+        // Keeps the chip clear of the bubble's rounded corner.
+        val reactionEdgeInset = 8.dp
         val reactionInnerPaddingHorizontal = 9.dp
         val reactionInnerPaddingVertical = 4.dp
         const val reactionMaxLength = 200

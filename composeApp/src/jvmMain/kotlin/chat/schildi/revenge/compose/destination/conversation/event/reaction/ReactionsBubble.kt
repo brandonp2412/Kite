@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.Dimens
@@ -104,17 +104,12 @@ fun ReactionsBubble(
         }
     ) {
         Row(
-            modifier.let {
+            modifier.shadow(Dimens.Conversation.reactionElevation, Dimens.Conversation.reactionShape).let {
                 if (visibleSelf) {
                     it.background(
                         MaterialTheme.colorScheme.primaryContainer,
                         Dimens.Conversation.reactionShape,
                     )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary,
-                            Dimens.Conversation.reactionShape,
-                        )
                 } else {
                     it.background(MaterialTheme.colorScheme.surfaceContainerHigh, Dimens.Conversation.reactionShape)
                 }

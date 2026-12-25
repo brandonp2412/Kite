@@ -64,11 +64,11 @@ fun ColumnScope.ReactionsRow(
         // reaction glyph while the chip is still taller than the animated height.
         enter = fadeIn(tween(160)) + expandVertically(tween(220), clip = false),
         exit = fadeOut(tween(180)) + shrinkVertically(tween(240)),
-        // Float the chips over the lower edge of
-        // the message, while retaining a measured reaction row for smooth scrolling.
+        // Float the chips over the lower edge of the message, just below its
+        // text, while retaining a measured reaction row for smooth scrolling.
         modifier = modifier.align(alignment).layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            val overlap = minOf(14.dp.roundToPx(), placeable.height)
+            val overlap = minOf(12.dp.roundToPx(), placeable.height)
             // Reserve only the visible portion of the reaction, not the overlap.
             layout(placeable.width, placeable.height - overlap) {
                 placeable.placeRelative(0, -overlap)
@@ -82,11 +82,11 @@ fun ColumnScope.ReactionsRow(
                 start = if (messageIsOwn)
                     LocalMessageStyle.current.otherSideMarginOutgoing
                 else if (showSenderDetails)
-                    LocalMessageStyle.current.avatarReservation
+                    LocalMessageStyle.current.avatarReservation + Dimens.Conversation.reactionEdgeInset
                 else
-                    0.dp,
+                    Dimens.Conversation.reactionEdgeInset,
                 end = if (messageIsOwn)
-                    0.dp
+                    Dimens.Conversation.reactionEdgeInset
                 else
                     LocalMessageStyle.current.otherSideMargin,
             ),
