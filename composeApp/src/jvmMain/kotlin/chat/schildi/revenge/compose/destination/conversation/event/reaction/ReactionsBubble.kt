@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -103,15 +104,21 @@ fun ReactionsBubble(
         }
     ) {
         Row(
-            modifier
-                .background(
-                    if (visibleSelf) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    Dimens.Conversation.reactionShape,
-                )
+            modifier.let {
+                if (visibleSelf) {
+                    it.background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        Dimens.Conversation.reactionShape,
+                    )
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary,
+                            Dimens.Conversation.reactionShape,
+                        )
+                } else {
+                    it.background(MaterialTheme.colorScheme.surfaceContainerHigh, Dimens.Conversation.reactionShape)
+                }
+            }
                 .clip(Dimens.Conversation.reactionShape)
                 .keyFocusable(
                     id = focusId,
@@ -134,13 +141,11 @@ fun ReactionsBubble(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ReactionContent(reaction.key, reaction.shortcode)
-            if (count > 1) {
-                Text(
-                    count.toString(),
-                    color = if (visibleSelf) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            Text(
+                count.coerceAtLeast(1).toString(),
+                color = if (visibleSelf) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
     }

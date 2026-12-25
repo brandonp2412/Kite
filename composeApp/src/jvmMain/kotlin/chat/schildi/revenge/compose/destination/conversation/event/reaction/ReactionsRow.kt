@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.model.conversation.ConversationViewModel
 import chat.schildi.theme.LocalMessageStyle
@@ -63,11 +64,11 @@ fun ColumnScope.ReactionsRow(
         // reaction glyph while the chip is still taller than the animated height.
         enter = fadeIn(tween(160)) + expandVertically(tween(220), clip = false),
         exit = fadeOut(tween(180)) + shrinkVertically(tween(240)),
-        // Float the chips over the lower edge of the message, while retaining a
-        // measured reaction row for smooth scrolling.
+        // Float the chips over the lower edge of
+        // the message, while retaining a measured reaction row for smooth scrolling.
         modifier = modifier.align(alignment).layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            val overlap = minOf(Dimens.Conversation.reactionOverlap.roundToPx(), placeable.height)
+            val overlap = minOf(14.dp.roundToPx(), placeable.height)
             // Reserve only the visible portion of the reaction, not the overlap.
             layout(placeable.width, placeable.height - overlap) {
                 placeable.placeRelative(0, -overlap)
@@ -77,19 +78,23 @@ fun ColumnScope.ReactionsRow(
     FlowRow(
         modifier = Modifier
             .padding(
+                top = Dimens.Conversation.reactionPaddingVertical,
                 start = if (messageIsOwn)
                     LocalMessageStyle.current.otherSideMarginOutgoing
                 else if (showSenderDetails)
-                    LocalMessageStyle.current.avatarReservation + Dimens.Conversation.reactionEdgeInset
+                    LocalMessageStyle.current.avatarReservation
                 else
-                    Dimens.Conversation.reactionEdgeInset,
+                    0.dp,
                 end = if (messageIsOwn)
-                    Dimens.Conversation.reactionEdgeInset
+                    0.dp
                 else
                     LocalMessageStyle.current.otherSideMargin,
             ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionSpacing),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionSpacing, alignment),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionPaddingVertical),
+        horizontalArrangement = Arrangement.spacedBy(
+            Dimens.Conversation.reactionPaddingHorizontal,
+            alignment,
+        ),
     ) {
         retainedReactions.forEach { reaction ->
             key(reaction.key) {

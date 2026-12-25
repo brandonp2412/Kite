@@ -136,11 +136,8 @@ object Dimens {
         val imageRepliedToMaxHeight = 200.dp
 
         val reactionShape = RoundedCornerShape(16.dp)
-        val reactionSpacing = 4.dp
-        // How far the chip covers the lower edge of the bubble.
-        val reactionOverlap = 9.dp
-        // Keeps the chip clear of the bubble's rounded corner.
-        val reactionEdgeInset = 10.dp
+        val reactionPaddingHorizontal = 4.dp
+        val reactionPaddingVertical = 2.dp
         val reactionInnerPaddingHorizontal = 9.dp
         val reactionInnerPaddingVertical = 4.dp
         const val reactionMaxLength = 200
