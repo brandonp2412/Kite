@@ -64,11 +64,11 @@ fun ColumnScope.ReactionsRow(
         // reaction glyph while the chip is still taller than the animated height.
         enter = fadeIn(tween(160)) + expandVertically(tween(220), clip = false),
         exit = fadeOut(tween(180)) + shrinkVertically(tween(240)),
-        // Restore the original chip position, tucked against the lower edge of
-        // the message, while retaining a measured reaction row for smooth scrolling.
+        // Float the chips over the lower edge of the message, while retaining a
+        // measured reaction row for smooth scrolling.
         modifier = modifier.align(alignment).layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            val overlap = minOf(6.dp.roundToPx(), placeable.height)
+            val overlap = minOf(Dimens.Conversation.reactionOverlap.roundToPx(), placeable.height)
             // Reserve only the visible portion of the reaction, not the overlap.
             layout(placeable.width, placeable.height - overlap) {
                 placeable.placeRelative(0, -overlap)
@@ -78,23 +78,19 @@ fun ColumnScope.ReactionsRow(
     FlowRow(
         modifier = Modifier
             .padding(
-                top = Dimens.Conversation.reactionPaddingVertical,
                 start = if (messageIsOwn)
                     LocalMessageStyle.current.otherSideMarginOutgoing
                 else if (showSenderDetails)
-                    LocalMessageStyle.current.avatarReservation
+                    LocalMessageStyle.current.avatarReservation + Dimens.Conversation.reactionEdgeInset
                 else
-                    0.dp,
+                    Dimens.Conversation.reactionEdgeInset,
                 end = if (messageIsOwn)
-                    0.dp
+                    Dimens.Conversation.reactionEdgeInset
                 else
                     LocalMessageStyle.current.otherSideMargin,
             ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Conversation.reactionPaddingVertical),
-        horizontalArrangement = Arrangement.spacedBy(
-            Dimens.Conversation.reactionPaddingHorizontal,
-            alignment,
-        ),
+        // The chips' own rings provide the gaps.
+        horizontalArrangement = Arrangement.spacedBy(0.dp, alignment),
     ) {
         retainedReactions.forEach { reaction ->
             key(reaction.key) {

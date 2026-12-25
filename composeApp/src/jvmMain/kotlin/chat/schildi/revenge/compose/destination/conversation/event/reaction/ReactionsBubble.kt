@@ -104,7 +104,14 @@ fun ReactionsBubble(
         }
     ) {
         Row(
-            modifier.let {
+            modifier
+                .background(
+                    // Same colour as the timeline behind the messages.
+                    MaterialTheme.colorScheme.surfaceContainerLow,
+                    Dimens.Conversation.reactionRingShape,
+                )
+                .padding(Dimens.Conversation.reactionRingWidth)
+                .let {
                 if (visibleSelf) {
                     it.background(
                         MaterialTheme.colorScheme.primaryContainer,
@@ -141,11 +148,13 @@ fun ReactionsBubble(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ReactionContent(reaction.key, reaction.shortcode)
-            Text(
-                count.coerceAtLeast(1).toString(),
-                color = if (visibleSelf) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            if (count > 1) {
+                Text(
+                    count.toString(),
+                    color = if (visibleSelf) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
     }
