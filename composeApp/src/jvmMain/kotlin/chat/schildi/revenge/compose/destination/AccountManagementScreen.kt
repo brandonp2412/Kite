@@ -37,6 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import chat.schildi.revenge.model.about.KITE_TERMS_URL
+import chat.schildi.revenge.model.about.KITE_PRIVACY_URL
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -113,6 +116,9 @@ import shire.res.generated.resources.hint_recovery_key
 import shire.res.generated.resources.hint_username
 import shire.res.generated.resources.login_continue_in_browser_message
 import shire.res.generated.resources.login_not_supported
+import shire.res.generated.resources.login_privacy_policy
+import shire.res.generated.resources.login_terms_notice
+import shire.res.generated.resources.login_terms_of_use
 import shire.res.generated.resources.manage_accounts
 import shire.res.generated.resources.title_login_account
 import shire.res.generated.resources.verification_cancelled
@@ -429,6 +435,26 @@ private fun AccountStatusIcon(
 }
 
 @Composable
+private fun LoginTermsNotice() {
+    val actionContext = currentActionContext()
+    Column {
+        Text(
+            stringResource(Res.string.login_terms_notice),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row {
+            TextButton(onClick = { actionContext.openLink(KITE_TERMS_URL) }) {
+                Text(stringResource(Res.string.login_terms_of_use))
+            }
+            TextButton(onClick = { actionContext.openLink(KITE_PRIVACY_URL) }) {
+                Text(stringResource(Res.string.login_privacy_policy))
+            }
+        }
+    }
+}
+
+@Composable
 private fun NewLogin(viewModel: AccountManagementViewModel, recoveryAccount: AccountManagementData?) {
     val setHomeserverInProgress = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -483,6 +509,7 @@ private fun NewLogin(viewModel: AccountManagementViewModel, recoveryAccount: Acc
                 maxLines = 10,
             )
         }
+        LoginTermsNotice()
         Row(
             horizontalArrangement = Dimens.horizontalArrangement,
             verticalAlignment = Alignment.CenterVertically,

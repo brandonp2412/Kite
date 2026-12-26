@@ -4,7 +4,15 @@ Requirements: Android SDK 37, JDK 25, NDK, cargo-ndk, Android Rust targets and i
 
 Build APKs using `./gradlew :androidApp:assembleDebug -PandroidAbi=arm64-v8a` or `./gradlew :androidApp:assembleRelease -PandroidAbi=arm64-v8a`.
 
-All variants use `app.kite`. Local release builds use the existing Flex signing properties if available; CI uses the four `KITE_RELEASE_*` environment variables. Explicit `-PfdroidBuild=true` disables both signing sources, producing an unsigned APK for reproducible verification. Check `./gradlew :androidApp:signingReport` and the APK certificate before publishing binaries.
+All variants use `app.kite`, except the Google Play bundle. Another developer holds `app.kite` on Play, so `-PplayStore=true` switches that build to `com.presley.kite`. Never install a Play build expecting it to update an `app.kite` install. Build the bundle with:
+
+```sh
+./gradlew :androidApp:bundleRelease -PplayStore=true \
+  -PandroidAbi=arm64-v8a,armeabi-v7a,x86_64 \
+  -PkiteSigningProperties=$HOME/.config/android-signing/google-play.properties
+```
+
+ Local release builds use the existing Flex signing properties if available; CI uses the four `KITE_RELEASE_*` environment variables. Explicit `-PfdroidBuild=true` disables both signing sources, producing an unsigned APK for reproducible verification. Check `./gradlew :androidApp:signingReport` and the APK certificate before publishing binaries.
 
 Existing private `app.kite.revenge.debug` data does not migrate automatically to `app.kite`. Preserve it; never uninstall either package to resolve a signature mismatch.
 

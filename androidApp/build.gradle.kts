@@ -127,12 +127,18 @@ tasks.register("verifyKiteVersionCodes") {
     doLast { check(mappingChecksPass) { "Kite Android version-code mapping changed" } }
 }
 
+// "app.kite" belongs to another developer on Google Play, so only the Play bundle uses
+// a different ID. GitHub, F-Droid and local builds must stay on app.kite.
+val playStoreBuild = providers.gradleProperty("playStore").map { it.toBoolean() }.getOrElse(false)
+require(!(playStoreBuild && fdroidBuild)) { "playStore and fdroidBuild cannot be combined." }
+val kiteApplicationId = if (playStoreBuild) "com.presley.kite" else "app.kite"
+
 android {
     namespace = "chat.schildi.revenge"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.kite"
+        applicationId = kiteApplicationId
         minSdk = 26
         targetSdk = 37
         versionCode = androidVersionCode
@@ -182,9 +188,9 @@ android {
         }
     }
     check(
-        defaultConfig.applicationId == "app.kite" &&
+        defaultConfig.applicationId == kiteApplicationId &&
             listOf("debug", "release", "PerfDebug").all { buildTypes.getByName(it).applicationIdSuffix.isNullOrEmpty() }
-    ) { "Every Kite Android variant must use app.kite without an application ID suffix." }
+    ) { "Every Kite Android variant must use $kiteApplicationId without an application ID suffix." }
     // Debug builds are arm64-only to keep Rust builds short; releases ship x86_64 too.
     lint {
         disable += "ChromeOsAbiSupport"

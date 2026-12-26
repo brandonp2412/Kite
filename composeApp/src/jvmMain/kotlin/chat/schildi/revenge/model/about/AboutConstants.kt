@@ -9,6 +9,8 @@ import shire.res.generated.resources.about_source_code
 import shire.res.generated.resources.about_website
 
 const val REVENGE_SOURCE_URL = "https://github.com/brandonp2412/Kite"
+const val KITE_TERMS_URL = "$REVENGE_SOURCE_URL/blob/main/TERMS.md"
+const val KITE_PRIVACY_URL = "$REVENGE_SOURCE_URL/blob/main/PRIVACY.md"
 const val REVENGE_SDK_SOURCE_URL = "https://github.com/SchildiChat/matrix-rust-sdk"
 const val REVENGE_MATRIX_ROOM_ALIAS = "#revenge:schildi.chat"
 val REVENGE_MATRIX_ROOM_URI = "matrix:r/${REVENGE_MATRIX_ROOM_ALIAS.removePrefix("#")}"
