@@ -54,7 +54,7 @@ class NotificationMapper(
                     isEncrypted = item.roomInfo.isEncrypted.orFalse(),
                     isNoisy = item.isNoisy.orFalse(),
                     timestamp = timestamp,
-                    content = notificationContentMapper.map(item.event).getOrThrow(),
+                    content = notificationContentMapper.map(item.event, item.rawEvent).getOrThrow(),
                     hasMention = item.hasMention.orFalse(),
                     roomJoinRule = item.roomInfo.joinRule?.map(),
                     isReplacementEvent = isMatrixReplacementEvent(item.rawEvent),
@@ -67,9 +67,17 @@ class NotificationMapper(
 class NotificationContentMapper {
     private val timelineEventToNotificationContentMapper = TimelineEventToNotificationContentMapper()
 
-    fun map(notificationEvent: NotificationEvent): Result<NotificationContent> =
+    fun map(notificationEvent: NotificationEvent, rawEvent: String): Result<NotificationContent> =
         when (notificationEvent) {
             is NotificationEvent.Timeline -> timelineEventToNotificationContentMapper.map(notificationEvent.event)
+                .map { content ->
+                    // Kite: the SDK does not expose which reaction was sent, only the raw event has it.
+                    if (content is NotificationContent.MessageLike.ReactionContent) {
+                        content.copy(reaction = reactionFromRawEvent(rawEvent))
+                    } else {
+                        content
+                    }
+                }
             is NotificationEvent.Invite -> Result.success(
                 NotificationContent.Invite(
                     senderId = UserId(notificationEvent.sender),

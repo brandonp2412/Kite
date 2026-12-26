@@ -33,7 +33,7 @@ class SyncNotificationMapper(
                     senderId = item.event.senderId(),
                     threadId = item.threadId?.let(::ThreadId),
                     rawEvent = item.rawEvent,
-                    content = notificationContentMapper.map(item.event).getOrThrow(),
+                    content = notificationContentMapper.map(item.event, item.rawEvent).getOrThrow(),
                     senderInfo =
                         SyncNotification.SenderInfo(
                             displayName = item.senderInfo.displayName,

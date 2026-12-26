@@ -283,6 +283,7 @@
     <string name="hint_sending">Sende</string>
     <string name="message_placeholder_invite_by_disambiguated">Eingeladen von %1$s (%2$s)</string>
     <string name="message_placeholder_reaction">Reagierte auf eine Nachricht</string>
+    <string name="message_placeholder_reaction_with">Reagierte mit %1$s</string>
     <string name="message_placeholder_state_event_room_canonical_alias">%1$s hat den Standardalias des Raums geändert</string>
     <string name="message_placeholder_state_event_room_pinned_events_added">%1$s hat angeheftetes Event hinzugefügt</string>
     <string name="message_placeholder_state_event_room_pinned_events_removed">%1$s hat angeheftetes Event entfernt</string>

@@ -72,7 +72,9 @@ sealed interface NotificationContent {
         data object KeyVerificationMac : MessageLike
         data object KeyVerificationDone : MessageLike
         data class ReactionContent(
-            val relatedEventId: String
+            val relatedEventId: String,
+            // Kite: the emoji, or the :shortcode: of a custom image reaction. Null when unknown.
+            val reaction: String? = null,
         ) : MessageLike
 
         data object RoomEncrypted : MessageLike

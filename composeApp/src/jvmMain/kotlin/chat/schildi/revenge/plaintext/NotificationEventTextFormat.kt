@@ -19,6 +19,7 @@ import shire.res.generated.resources.message_placeholder_key_verification
 import shire.res.generated.resources.message_placeholder_message_redacted
 import shire.res.generated.resources.message_placeholder_message_redacted_with_reason
 import shire.res.generated.resources.message_placeholder_reaction
+import shire.res.generated.resources.message_placeholder_reaction_with
 import shire.res.generated.resources.message_placeholder_state_event_beacon_info
 import shire.res.generated.resources.message_placeholder_state_event_policy_rule_room
 import shire.res.generated.resources.message_placeholder_state_event_policy_rule_server
@@ -107,7 +108,9 @@ object NotificationEventTextFormat {
             NotificationContent.MessageLike.KeyVerificationKey,
             NotificationContent.MessageLike.KeyVerificationMac,
             NotificationContent.MessageLike.KeyVerificationDone -> getString(Res.string.message_placeholder_key_verification)
-            is NotificationContent.MessageLike.ReactionContent -> getString(Res.string.message_placeholder_reaction)
+            is NotificationContent.MessageLike.ReactionContent ->
+                content.reaction?.let { getString(Res.string.message_placeholder_reaction_with, it) }
+                    ?: getString(Res.string.message_placeholder_reaction)
             NotificationContent.MessageLike.RoomEncrypted -> getString(Res.string.message_placeholder_encrypted_message)
             is NotificationContent.MessageLike.RoomMessage -> EventTextFormat.messageTypeToText(content.messageType, stripNewlines, attachmentMode) { getString(it) }
             is NotificationContent.MessageLike.RoomRedaction -> {
