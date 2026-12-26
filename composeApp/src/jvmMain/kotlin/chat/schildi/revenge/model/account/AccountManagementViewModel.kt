@@ -8,6 +8,7 @@ import chat.schildi.revenge.UiState
 import chat.schildi.revenge.actions.ActionContext
 import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.flatMergeCombinedWith
+import chat.schildi.revenge.glue.platformApplicationId
 import chat.schildi.revenge.model.verification.RevengeDeviceVerificationProvider
 import chat.schildi.revenge.model.verification.ScOutgoingVerificationRequest
 import co.touchlab.kermit.Logger
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import shire.res.generated.resources.Res
+import shire.res.generated.resources.login_https_required
 
 data class AccountManagementData(
     val session: SessionData,
@@ -94,6 +98,11 @@ class AccountManagementViewModel(
 
     suspend fun setHomeserver(homeserver: String) =
         authService.setHomeserver(normalizeHomeserver(homeserver))
+            .mapCatching { details ->
+                // Kite's Google Play data safety form promises encryption in transit.
+                check(isHomeserverUrlAllowed(details.url, platformApplicationId)) { getString(Res.string.login_https_required) }
+                details
+            }
             .onSuccess { log.d { "Set homeserver to $homeserver" } }
             .onFailure { log.w("Failed to set homeserver to $homeserver", it) }
 

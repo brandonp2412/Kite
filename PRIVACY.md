@@ -36,7 +36,7 @@ Photos and files are only read when you pick them.
 
 ## Storage and security
 
-Your session, encryption keys and cached messages are kept in the app's private storage on your device. Connections to homeservers and push services use HTTPS, unless you enter a homeserver address that doesn't.
+Your session, encryption keys and cached messages are kept in the app's private storage on your device. Connections to homeservers and push services use HTTPS. The Google Play version refuses homeservers without HTTPS. Other versions let you enter an `http://` address, which isn't encrypted.
 
 ## Deleting your data
 

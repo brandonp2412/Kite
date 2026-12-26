@@ -105,6 +105,7 @@
     <string name="action_reject_room_invite_prompt">Reject room invite?</string>
     <string name="action_kick_user_prompt">Kick %1$s?</string>
     <string name="action_ban_user_prompt">Ban %1$s?</string>
+    <string name="login_https_required">This version of Kite only works with homeservers that use HTTPS.</string>
     <string name="login_terms_notice">By logging in, you agree to Kite's terms of use, which ban abusive and illegal content.</string>
     <string name="login_terms_of_use">Terms of use</string>
     <string name="login_privacy_policy">Privacy policy</string>
