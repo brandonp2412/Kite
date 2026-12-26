@@ -26,11 +26,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: ruby/setup-ruby@a0102e0972be65f351c307e2d64b9314a57c8073 # v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
       - name: Bump, commit and tag
         id: tag
         run: |
           version="$(scripts/next_version.sh)"
-          python3 scripts/release_notes.py "release-notes/$version.txt"
+          bundle exec fastlane notes version:"$version"
           sed -i "s/getOrElse(\"[0-9.]*\")/getOrElse(\"$version\")/" androidApp/build.gradle.kts
           grep -Fq "getOrElse(\"$version\")" androidApp/build.gradle.kts
           git config user.email "action@github.com"
@@ -41,7 +45,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
-    name: APK (${{ matrix.abi }})
+    name: ${{ matrix.play && 'Google Play bundle' || format('APK ({0})', matrix.abi) }}
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -57,6 +61,9 @@ jobs:
             target: i686-linux-android
           - abi: x86_64
             target: x86_64-linux-android
+          - abi: arm64-v8a,armeabi-v7a,x86_64
+            target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+            play: true
     env:
       CARGO_BUILD_JOBS: 2
       GRADLE_OPTS: -Dorg.gradle.workers.max=2
@@ -126,7 +133,44 @@ jobs:
           chmod 600 "$RUNNER_TEMP/kite-release.jks"
           echo "KITE_RELEASE_KEYSTORE=$RUNNER_TEMP/kite-release.jks" >> "$GITHUB_ENV"
 
+      - name: Free disk space for three native builds
+        if: matrix.play
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - name: Build signed Google Play bundle
+        if: matrix.play
+        env:
+          KITE_RELEASE_STORE_PASSWORD: ${{ secrets.KITE_RELEASE_STORE_PASSWORD }}
+          KITE_RELEASE_KEY_ALIAS: ${{ secrets.KITE_RELEASE_KEY_ALIAS }}
+          KITE_RELEASE_KEY_PASSWORD: ${{ secrets.KITE_RELEASE_KEY_PASSWORD }}
+          TAG: ${{ needs.prepare.outputs.version }}
+          ABI: ${{ matrix.abi }}
+        run: |
+          ./gradlew :androidApp:bundleRelease -PplayStore=true \
+            -PandroidAbi="$ABI" -PandroidVersionName="$TAG" \
+            --no-daemon --stacktrace
+
+      - name: Verify Google Play bundle
+        if: matrix.play
+        run: |
+          aab=androidApp/build/outputs/bundle/release/androidApp-release.aab
+          # Google Play only accepts Kite bundles signed with the key Flex uses.
+          keytool -printcert -jarfile "$aab" | tr -d ':' | grep -qi '011ee1a6e4e5ecd675f67fbf3d78ad82614a7a7a3f24ed71cc9c417154a0f0fd'
+          unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq com.presley.kite
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -Z1 "$aab" | grep -Fx "base/lib/$abi/libmatrix_sdk_ffi.so"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.play
+        with:
+          name: play-bundle
+          path: androidApp/build/outputs/bundle/release/androidApp-release.aab
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Build signed ABI APK
+        if: ${{ !matrix.play }}
         env:
           KITE_RELEASE_STORE_PASSWORD: ${{ secrets.KITE_RELEASE_STORE_PASSWORD }}
           KITE_RELEASE_KEY_ALIAS: ${{ secrets.KITE_RELEASE_KEY_ALIAS }}
@@ -139,6 +183,7 @@ jobs:
             --no-daemon --stacktrace
 
       - name: Verify and package APK
+        if: ${{ !matrix.play }}
         env:
           TAG: ${{ needs.prepare.outputs.version }}
           ABI: ${{ matrix.abi }}
@@ -159,6 +204,7 @@ jobs:
           sha256sum "Kite-${TAG}-${ABI}.apk" > "Kite-${TAG}-${ABI}.apk.sha256"
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !matrix.play }}
         with:
           name: kite-${{ matrix.abi }}
           path: dist/*
@@ -238,3 +284,29 @@ jobs:
             dist/*.apk
             dist/*.sha256
             dist/*.png
+
+  publish-google-play:
+    needs: [prepare, release]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: google-play
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.version }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: play-bundle
+          path: play-bundle
+      - uses: ruby/setup-ruby@a0102e0972be65f351c307e2d64b9314a57c8073 # v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Publish to Google Play
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: bundle exec fastlane release aab:play-bundle/androidApp-release.aab version:"$VERSION"

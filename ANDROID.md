@@ -28,9 +28,9 @@ Local builds default to the current development version (1.0.117). Override with
 
 ## Tagged GitHub releases
 
-Commit `release-notes/<version>.txt` and run `.github/workflows/release.yml` by hand. It runs the checks, tags the version, builds separately for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, checks APK signatures and bundled native ABI libraries, and publishes signed APKs plus SHA-256 checksums to the matching GitHub Release. Version names match tags; Android version codes increase with semantic versions.
+Commit `release-notes/<version>.txt` and run `.github/workflows/release.yml` by hand. It runs the checks, tags the version, builds separately for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, checks APK signatures and bundled native ABI libraries, publishes signed APKs plus SHA-256 checksums to the matching GitHub Release, and then sends a `com.presley.kite` bundle to Google Play production with fastlane. The Play listing is in `fastlane/metadata/play`; it shares everything except the title with F-Droid. Version names match tags; Android version codes increase with semantic versions.
 
-Configure GitHub Actions repository secrets `KITE_RELEASE_KEYSTORE_BASE64` (base64-encoded JKS), `KITE_RELEASE_STORE_PASSWORD`, `KITE_RELEASE_KEY_ALIAS`, and `KITE_RELEASE_KEY_PASSWORD` before pushing future tags. Use the same signing certificate as earlier `app.kite` builds or Android will reject updates. Never commit a keystore or passwords.
+Configure GitHub Actions repository secrets `KITE_RELEASE_KEYSTORE_BASE64` (base64-encoded JKS), `KITE_RELEASE_STORE_PASSWORD`, `KITE_RELEASE_KEY_ALIAS`, `KITE_RELEASE_KEY_PASSWORD`, and `GOOGLE_PLAY_JSON_KEY` (the Play service account JSON) before pushing future tags. Use the same signing certificate as earlier `app.kite` builds or Android will reject updates. Never commit a keystore or passwords.
 
 
 ### Local signed Android builds
