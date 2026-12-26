@@ -8,6 +8,7 @@
     <string name="manage_accounts">Accounts</string>
     <string name="inbox">Inbox</string>
     <string name="inbox_search">Inbox search</string>
+    <string name="inbox_search_messages">Messages</string>
     <string name="create_room">Create new room</string>
     <string name="thread">Thread</string>
     <string name="thread_in">Thread: %1$s</string>

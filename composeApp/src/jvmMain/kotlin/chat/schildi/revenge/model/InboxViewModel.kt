@@ -150,6 +150,17 @@ private data class InboxSettings(
     val selectedAccounts: Set<SessionId>,
 )
 
+/** A message matching the current search, with the room it was sent in. */
+data class InboxMessageResult(
+    val message: ScopedMessageSearchResult,
+    val room: ScopedRoomSummary,
+)
+
+data class InboxMessageResults(
+    val messages: ImmutableList<InboxMessageResult> = persistentListOf(),
+    val isSearching: Boolean = false,
+)
+
 data class RoomListState(
     val rooms: ImmutableList<ScopedRoomSummary>,
     val searchTerm: String?,
@@ -296,6 +307,34 @@ class InboxViewModel(
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    private val messageSearch = InboxMessageSearch(combinedSessions, searchTerm)
+
+    /** Messages matching the search, from the same rooms that a search by name covers. */
+    val messageResults = combine(
+        messageSearch.state,
+        allRooms,
+        localRoomVisibilityOverrides,
+    ) { search, rooms, hiddenRooms ->
+        if (search.results.isEmpty()) {
+            return@combine InboxMessageResults(isSearching = search.isSearching)
+        }
+        val roomsByKey = rooms.associateBy { it.key }
+        InboxMessageResults(
+            messages = search.results.mapNotNull { message ->
+                roomsByKey[message.roomKey]
+                    ?.takeIf { it.key !in hiddenRooms }
+                    ?.let { InboxMessageResult(message, it) }
+            }.toImmutableList(),
+            isSearching = search.isSearching,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxMessageResults())
+
+    fun loadMoreMessageResults() {
+        viewModelScope.launch(Dispatchers.Default) { messageSearch.loadMore() }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val accounts = combinedSessions.flatMerge(

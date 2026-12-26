@@ -60,18 +60,27 @@ private const val ESCAPE_HEADROOM = 8
  * operators; and a query is now only as good as its worst word — one typo, or one word the user
  * misremembers, empties the result set where before it degraded to partial matches.
  *
- * Pinned to tantivy 0.26.1 grammar. PII: the query is never logged.
+ * **Prefix.** The last word may still be being typed, so it also matches longer words. This uses a
+ * regex on the lowercase `body` terms, because tantivy's own prefix operator needs two or more words.
+ * Only plain words qualify; anything else is matched as before.
+ *
+ * Pinned to tantivy 0.26 grammar. PII: the query is never logged.
  */
-internal fun String.escapeForTantivy(): String =
-    split(WHITESPACE_REGEX)
-        .filter { it.isNotEmpty() }
-        .joinToString(separator = " ") { token ->
+internal fun String.escapeForTantivy(): String {
+    val tokens = split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+    return tokens
+        .mapIndexed { index, token ->
+            if (index == tokens.lastIndex && token.all(Char::isLetterOrDigit)) {
+                return@mapIndexed "+body:/${token.lowercase()}.*/"
+            }
             // tantivy's default tokenizer splits on non-alphanumerics, so a token like `:)` or an
             // emoji indexes no terms at all. Required, such a token could only ever subtract, and a
             // single emoji beside real words would silently empty the results. Optional, it is
             // inert — which is what it was before conjunctions too.
             if (token.any(Char::isLetterOrDigit)) "+${token.escapeToken()}" else token.escapeToken()
         }
+        .joinToString(separator = " ")
+}
 
 private fun String.escapeToken(): String = buildString(length + ESCAPE_HEADROOM) {
     if (this@escapeToken in OPERATOR_WORDS) append('\\')

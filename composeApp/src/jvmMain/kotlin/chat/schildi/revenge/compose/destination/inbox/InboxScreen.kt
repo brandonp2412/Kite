@@ -193,6 +193,12 @@ fun InboxScreen(
 
                 val roomsState = viewModel.filteredRooms.collectAsState().value
                 val rooms = roomsState?.rooms
+                val incomingShare = IncomingShare.share.collectAsState(null).value
+                val messageResults = viewModel.messageResults.collectAsState().value
+                // While choosing a chat to forward or share to, only chats are useful.
+                val messages = messageResults.messages.takeIf {
+                    roomsState?.searchTerm != null && pendingForward == null && incomingShare == null
+                }.orEmpty()
                 val roomsByRoomId = viewModel.roomsByRoomId.collectAsState().value
                 val dmsByHeroes = viewModel.dmsByHeroes.collectAsState().value
                 val needsAccountDisambiguation =
@@ -236,11 +242,12 @@ fun InboxScreen(
                     ) {
                     if (roomsState == null) {
                         InboxLoadingRows()
-                    } else if (rooms.isNullOrEmpty()) {
+                    } else if (rooms.isNullOrEmpty() && messages.isEmpty()) {
                         EmptyListScreen(
                             title = Res.string.empty_screen_placeholder_inbox.toStringHolder(),
                             icon = rememberVectorPainter(Icons.Default.Inbox),
-                            renderedSearchTerm = roomsState.searchTerm,
+                            // Without a rendered term this shows that the search is still running.
+                            renderedSearchTerm = roomsState.searchTerm.takeUnless { messageResults.isSearching },
                             isLoading = false,
                             modifier = Modifier.fillMaxSize(),
                         ) {
@@ -280,7 +287,7 @@ fun InboxScreen(
                                     PaddingValues(vertical = Dimens.Inbox.listContentPadding),
                         ) {
                             items(
-                                rooms,
+                                rooms.orEmpty(),
                                 key = { room -> Pair(room.sessionId, room.summary.roomId) },
                             ) { room ->
                                 val needsDisambiguation = needsAccountDisambiguation &&
@@ -311,9 +318,25 @@ fun InboxScreen(
                                     },
                                 )
                             }
+                            if (messages.isNotEmpty()) {
+                                item(key = "messages-header", contentType = "messages-header") {
+                                    MessageSearchHeader()
+                                }
+                                items(
+                                    messages,
+                                    key = { found ->
+                                        Triple(found.message.sessionId, found.message.result.roomId, found.message.result.eventId)
+                                    },
+                                    contentType = { "message" },
+                                ) { found ->
+                                    MessageSearchRow(found, roomsState.searchTerm.orEmpty())
+                                }
+                                item(key = "messages-end", contentType = "messages-end") {
+                                    LaunchedEffect(messages.size) { viewModel.loadMoreMessageResults() }
+                                }
+                            }
                         }
 
-                        val incomingShare = IncomingShare.share.collectAsState(null).value
                         if (pendingForward != null || incomingShare != null) {
                             Box(
                                 Modifier
