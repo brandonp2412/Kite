@@ -48,6 +48,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.room.RoomNotificationSettings
+import io.element.android.libraries.matrix.api.roomlist.activityTimestamp
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.sync.SyncState
@@ -287,7 +288,7 @@ class InboxViewModel(
                 isLowPriority = { it.summary.info.isLowPriority },
                 primaryName = { it.summary.info.name },
                 secondaryName = { it.summary.info.privateRoomName },
-                latestEventTimestamp = { it.summary.latestEventTimestamp },
+                latestEventTimestamp = { it.summary.latestEvent.activityTimestamp },
                 sessionOrder = { sessionIdOrder[it.sessionId.value] ?: Int.MAX_VALUE },
             ).toPersistentList(),
             searchTerm = searchTerm?.takeUnless { it.isBlank() },
