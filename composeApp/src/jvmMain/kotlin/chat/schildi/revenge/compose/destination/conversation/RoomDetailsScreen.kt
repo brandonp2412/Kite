@@ -421,6 +421,9 @@ fun RoomDetailsScreen(
                                 }
                             }
                         }
+                        item(key = "block_user") {
+                            BlockUserSection(viewModel, isDirect = info.isDirect || info.isDm)
+                        }
                     }
                 }
             }

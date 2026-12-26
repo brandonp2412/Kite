@@ -105,6 +105,17 @@
     <string name="action_reject_room_invite_prompt">Reject room invite?</string>
     <string name="action_kick_user_prompt">Kick %1$s?</string>
     <string name="action_ban_user_prompt">Ban %1$s?</string>
+    <string name="action_block">Block</string>
+    <string name="action_unblock">Unblock</string>
+    <string name="action_block_user">Block a user</string>
+    <string name="action_block_named_user">Block %1$s</string>
+    <string name="action_unblock_named_user">Unblock %1$s</string>
+    <string name="action_block_user_prompt">Block %1$s?</string>
+    <string name="action_unblock_user_prompt">Unblock %1$s?</string>
+    <string name="action_block_user_explanation">You won't see new messages or invites from them in any chat. You can unblock them here later.</string>
+    <string name="action_block_user_failed">That didn't work. Check your connection and try again.</string>
+    <string name="action_block_user_none">There's nobody here to block.</string>
+    <string name="hint_user_blocked">Blocked</string>
     <string name="action_logout_session_prompt">Logout %1$s?</string>
     <string name="action_send_bug_report_prompt">Send bug report?</string>
 

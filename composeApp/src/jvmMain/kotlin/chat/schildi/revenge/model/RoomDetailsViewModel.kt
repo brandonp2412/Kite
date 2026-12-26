@@ -20,10 +20,14 @@ import chat.schildi.revenge.util.tryOrNull
 import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.StateEventType
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.AllowRule
 import io.element.android.libraries.matrix.api.room.join.JoinRule
+import io.element.android.libraries.matrix.api.room.roomMembers
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +38,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -190,6 +196,30 @@ class RoomDetailsViewModel(
             }
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
+    /** Null while loading. Lazy, since it needs the full member list. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val blockCandidates = combine(
+        baseRoom.flatMapLatest { room ->
+            room?.membersStateFlow?.onStart {
+                viewModelScope.launch(Dispatchers.IO) { room.updateMembers() }
+            } ?: flowOf(RoomMembersState.Unknown)
+        },
+        client.flatMapLatest { it?.ignoredUsersFlow ?: flowOf(emptyList()) },
+    ) { state, blockedUserIds ->
+        val members = state.roomMembers()
+            ?: if (state is RoomMembersState.Error) emptyList() else return@combine null
+        selectBlockCandidates(
+            members = members,
+            ownUserId = sessionId,
+            blockedUserIds = blockedUserIds,
+            userId = { it.userId },
+            displayName = { it.displayNameOrDefault },
+            avatarUrl = { it.avatarUrl },
+            isActive = { it.membership.isActive() },
+            isServiceMember = { it.isServiceMember },
+        )
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
     val actionProvider = RoomActionProvider(
         sessionId = sessionId,
         roomId = roomId,
@@ -249,6 +279,12 @@ class RoomDetailsViewModel(
     suspend fun setJoinRule(joinRule: JoinRule): ActionResult {
         val room = joinedRoom.value ?: return ActionResult.Failure("Room not joined")
         return room.updateJoinRule(joinRule).toActionResult()
+    }
+
+    suspend fun setUserBlocked(userId: UserId, blocked: Boolean): Result<Unit> {
+        val client = client.value ?: return Result.failure(IllegalStateException("Client not ready"))
+        val result = if (blocked) client.ignoreUser(userId) else client.unignoreUser(userId)
+        return result.onFailure { log.e("Failed to change blocked state", it) }
     }
 
     companion object {
