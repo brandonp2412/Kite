@@ -9,6 +9,7 @@ For Android, built with Kotlin/Compose and the Matrix Rust SDK.
 
 <p>
   <a href="https://f-droid.org/packages/app.kite/"><img src="docs/get-it-on-fdroid.png" alt="Get it on F-Droid" height="80" /></a>
+  <a href="https://play.google.com/store/apps/details?id=com.presley.kite"><img src="docs/get-it-on-google-play.png" alt="Get it on Google Play" height="80" /></a>
   <a href="https://github.com/brandonp2412/Kite/releases/latest"><img src="docs/get-it-on-github.svg" alt="Get it on GitHub" height="80" /></a>
 </p>
 </div>
