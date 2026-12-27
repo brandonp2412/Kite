@@ -39,11 +39,13 @@ import shire.res.generated.resources.Res
 import shire.res.generated.resources.inbox_search_messages
 
 @Composable
-fun MessageSearchHeader(modifier: Modifier = Modifier) {
+fun MessageSearchHeader(searchTerm: String, modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(Res.string.inbox_search_messages),
+        text = stringResource(Res.string.inbox_search_messages, searchTerm.trim()),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = Dimens.windowPadding, vertical = Dimens.listPadding)
