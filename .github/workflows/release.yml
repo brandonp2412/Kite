@@ -48,25 +48,17 @@ jobs:
     name: ${{ matrix.play && 'Google Play bundle' || format('APK ({0})', matrix.abi) }}
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - abi: arm64-v8a
-            target: aarch64-linux-android
           - abi: armeabi-v7a
-            target: armv7-linux-androideabi
           - abi: x86
-            target: i686-linux-android
           - abi: x86_64
-            target: x86_64-linux-android
           - abi: arm64-v8a,armeabi-v7a,x86_64
-            target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
             play: true
-    env:
-      CARGO_BUILD_JOBS: 2
-      GRADLE_OPTS: -Dorg.gradle.workers.max=2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,23 +98,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Install Android SDK and native build dependencies
+      - name: Install Android SDK
         run: |
           sdkmanager="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
           test -x "$sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.2.13676358'
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang cmake libclang-dev libssl-dev ninja-build pkg-config protobuf-compiler
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
         with:
-          toolchain: '1.99.1'
-          targets: ${{ matrix.target }}
+          pattern: matrix-sdk-*
+          path: sdk
 
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk@4.1.2 --locked
+      # Compiled by the checks from the same SDK commit, with the Kotlin bindings.
+      - name: Unpack the compiled Matrix SDK
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          for name in desktop ${ABI//,/ }; do tar -xf "sdk/matrix-sdk-$name/sdk.tar"; done
+          rm -r sdk
 
       - name: Restore signing certificate
         env:
@@ -132,10 +127,6 @@ jobs:
           printf '%s' "$KITE_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kite-release.jks"
           chmod 600 "$RUNNER_TEMP/kite-release.jks"
           echo "KITE_RELEASE_KEYSTORE=$RUNNER_TEMP/kite-release.jks" >> "$GITHUB_ENV"
-
-      - name: Free disk space for three native builds
-        if: matrix.play
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
 
       - name: Build signed Google Play bundle
         if: matrix.play
@@ -148,6 +139,8 @@ jobs:
         run: |
           ./gradlew :androidApp:bundleRelease -PplayStore=true \
             -PandroidAbi="$ABI" -PandroidVersionName="$TAG" \
+            -x :matrixRustBindings:buildDesktopSdk -x :matrixRustBindings:generateFfiBindings \
+            -x :matrixRustBindings:buildAndroidReleaseSdk \
             --no-daemon --stacktrace
 
       - name: Verify Google Play bundle
@@ -180,6 +173,8 @@ jobs:
         run: |
           ./gradlew :androidApp:assembleRelease \
             -PandroidAbi="$ABI" -PandroidVersionName="$TAG" \
+            -x :matrixRustBindings:buildDesktopSdk -x :matrixRustBindings:generateFfiBindings \
+            -x :matrixRustBindings:buildAndroidReleaseSdk \
             --no-daemon --stacktrace
 
       - name: Verify and package APK

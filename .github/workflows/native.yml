@@ -1,0 +1,122 @@
+name: Matrix SDK libraries
+
+# Compiles the Rust SDK once per SDK commit. The finished files are cached, so
+# the tests and every release package reuse them instead of compiling again.
+# The cache key includes this file, so changing a tool version here rebuilds.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: SDK (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          # Also generates the Kotlin bindings, which are the same for every target.
+          - name: desktop
+            task: generateFfiBindings
+            target: x86_64-unknown-linux-gnu
+            path: |
+              matrix-rust-sdk/target/reldev/libmatrix_sdk_ffi.so
+              matrixRustBindings/build/generated/uniffi/kotlin
+          - name: arm64-v8a
+            task: buildAndroidReleaseSdk
+            target: aarch64-linux-android
+            path: matrixRustBindings/build/generated/android/release/jniLibs
+          - name: armeabi-v7a
+            task: buildAndroidReleaseSdk
+            target: armv7-linux-androideabi
+            path: matrixRustBindings/build/generated/android/release/jniLibs
+          - name: x86
+            task: buildAndroidReleaseSdk
+            target: i686-linux-android
+            path: matrixRustBindings/build/generated/android/release/jniLibs
+          - name: x86_64
+            task: buildAndroidReleaseSdk
+            target: x86_64-linux-android
+            path: matrixRustBindings/build/generated/android/release/jniLibs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Identify the SDK commit
+        id: sdk
+        run: echo "commit=$(git rev-parse HEAD:matrix-rust-sdk)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ${{ matrix.path }}
+          key: matrix-sdk-${{ matrix.name }}-${{ steps.sdk.outputs.commit }}-${{ hashFiles('.github/workflows/native.yml', 'matrixRustBindings/build.gradle.kts') }}
+
+      - name: Fetch the SDK source
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: git submodule update --init --recursive --depth 1
+
+      - uses: actions/setup-java@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+
+      - name: Install Android SDK and native build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sdkmanager="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          test -x "$sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.2.13676358'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang cmake libclang-dev libssl-dev ninja-build pkg-config protobuf-compiler
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          toolchain: '1.99.1'
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-ndk
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.name != 'desktop'
+        run: cargo install cargo-ndk@4.1.2 --locked
+
+      - name: Compile the desktop library and Kotlin bindings
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.name == 'desktop'
+        run: ./gradlew :matrixRustBindings:${{ matrix.task }} -PrustProfile=reldev --no-daemon --stacktrace
+
+      - name: Compile the Android library
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.name != 'desktop'
+        run: ./gradlew :matrixRustBindings:${{ matrix.task }} -PandroidAbi=${{ matrix.name }} --no-daemon --stacktrace
+
+      - name: Check the desktop files
+        if: matrix.name == 'desktop'
+        run: |
+          test -s matrix-rust-sdk/target/reldev/libmatrix_sdk_ffi.so
+          test -n "$(find matrixRustBindings/build/generated/uniffi/kotlin -name '*.kt' -size +0)"
+          mkdir -p dist
+          tar -cf dist/sdk.tar matrix-rust-sdk/target/reldev/libmatrix_sdk_ffi.so matrixRustBindings/build/generated/uniffi/kotlin
+
+      - name: Check the Android files
+        if: matrix.name != 'desktop'
+        run: |
+          test -s "matrixRustBindings/build/generated/android/release/jniLibs/${{ matrix.name }}/libmatrix_sdk_ffi.so"
+          mkdir -p dist
+          tar -cf dist/sdk.tar "matrixRustBindings/build/generated/android/release/jniLibs/${{ matrix.name }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-sdk-${{ matrix.name }}
+          path: dist/sdk.tar
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
