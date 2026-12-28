@@ -13,6 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.preferences.value
@@ -158,17 +161,23 @@ fun ConversationItemRow(
                         directNextEvent.content is MessageContent &&
                         item.item.event.content is MessageContent &&
                         directNextEvent.content.perMessageProfile() == item.item.event.content.perMessageProfile()
-                val joinsOlderSelection = shouldHighlightMessageGap(
+                val gapHighlight = messageGapHighlight(
                     isSelected = isSelected,
                     olderMessageSelected = olderMessageSelected,
-                    hasOlderVisibleMessage = directPreviousEvent != null,
-                    hasUnreadSeparator = showUnreadLine || showTimeSeparator,
+                    showTimeMarker = showTimeMarker,
                 )
-                val gapModifier = Modifier.fillMaxWidth().height(messageGapBeforeEvent(
+                val highlightColor = selectionHighlightColor()
+                Spacer(Modifier.fillMaxWidth().height(messageGapBeforeEvent(
                     hasOlderVisibleMessage = directPreviousEvent != null,
                     hasUnreadSeparator = showUnreadLine,
-                ))
-                Spacer(if (joinsOlderSelection) gapModifier.background(selectionHighlightColor()) else gapModifier)
+                )).drawBehind {
+                    // One rectangle when both halves are set, so no seam shows between them.
+                    val top = if (gapHighlight.olderHalf) 0f else size.height / 2
+                    val bottom = if (gapHighlight.newerHalf) size.height else size.height / 2
+                    if (bottom > top) {
+                        drawRect(highlightColor, Offset(0f, top), Size(size.width, bottom - top))
+                    }
+                })
                 if (showTimeMarker) {
                     MessageTimeGapHeader(item.item.event.timestamp)
                 }
@@ -211,7 +220,8 @@ fun ConversationItemRow(
             if (showForwardPagingIndicator) {
                 PagingIndicator(isLoading = isForwardPaging)
             }
-            Spacer(Modifier.height(4.dp))
+            val endSpace = Modifier.fillMaxWidth().height(4.dp)
+            Spacer(if (isSelected) endSpace.background(selectionHighlightColor()) else endSpace)
         }
     }
 }

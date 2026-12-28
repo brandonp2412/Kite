@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import chat.schildi.theme.scExposures
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -32,9 +33,14 @@ fun EventTimelineItem.isKiteSelectableMessage(): Boolean =
                 else -> false
             }
 
-/** A visible purple wash shared by selected rows and the gap joining them. */
+/**
+ * Accent wash shared by selected rows and the gaps around them. The theme's `primary` is its
+ * text color, so use the accent. Dark needs a stronger wash to stay distinct from the bubbles.
+ */
 @Composable
-fun selectionHighlightColor(): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
+    accentColor.copy(alpha = if (isDarkTheme) 0.34f else 0.24f)
+}
 
 @Composable
 fun MessageSelectionIndicator(
@@ -48,7 +54,7 @@ fun MessageSelectionIndicator(
             contentDescription = stringResource(
                 if (selected) Res.string.action_deselect_message else Res.string.action_select_message
             ),
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (selected) MaterialTheme.scExposures.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

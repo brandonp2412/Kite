@@ -127,13 +127,22 @@ internal fun shouldShowMessageTimeSeparator(timestamp: Long, olderTimestamp: Lon
     olderTimestamp != null && timestamp >= olderTimestamp &&
         timestamp - olderTimestamp >= 15L * 60L * 1000L
 
-/** Connect selected backgrounds only across a real message gap, never across an unread divider. */
-internal fun shouldHighlightMessageGap(
+/** Which halves of the gap above a message carry the selection wash. */
+internal data class MessageGapHighlight(val olderHalf: Boolean, val newerHalf: Boolean)
+
+/**
+ * Each selected message extends its wash halfway into the gaps around it, so a single
+ * selection has some padding and consecutive ones join. A visible time label sits between
+ * the gap and the newer message, so that message's wash must not appear above the label.
+ */
+internal fun messageGapHighlight(
     isSelected: Boolean,
     olderMessageSelected: Boolean,
-    hasOlderVisibleMessage: Boolean,
-    hasUnreadSeparator: Boolean,
-): Boolean = isSelected && olderMessageSelected && hasOlderVisibleMessage && !hasUnreadSeparator
+    showTimeMarker: Boolean,
+) = MessageGapHighlight(
+    olderHalf = olderMessageSelected,
+    newerHalf = isSelected && !showTimeMarker,
+)
 
 internal fun messageGapBeforeEvent(
     hasOlderVisibleMessage: Boolean,

@@ -30,12 +30,13 @@ class TimelineVisibleNeighborsTest {
     }
 
     @Test
-    fun selectedMessagesShareTheirInterveningGapOnly() {
-        assertEquals(true, shouldHighlightMessageGap(true, true, true, false))
-        assertEquals(false, shouldHighlightMessageGap(true, false, true, false))
-        assertEquals(false, shouldHighlightMessageGap(false, true, true, false))
-        assertEquals(false, shouldHighlightMessageGap(true, true, false, false))
-        assertEquals(false, shouldHighlightMessageGap(true, true, true, true))
+    fun selectionWashCoversTheHalfGapNextToEachSelectedMessage() {
+        assertEquals(MessageGapHighlight(true, true), messageGapHighlight(true, true, false))
+        assertEquals(MessageGapHighlight(false, true), messageGapHighlight(true, false, false))
+        assertEquals(MessageGapHighlight(true, false), messageGapHighlight(false, true, false))
+        assertEquals(MessageGapHighlight(false, false), messageGapHighlight(false, false, false))
+        // The newer message sits below the time label, so its wash stays off the gap.
+        assertEquals(MessageGapHighlight(true, false), messageGapHighlight(true, true, true))
     }
 
     @Test
