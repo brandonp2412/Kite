@@ -177,6 +177,15 @@ class InboxViewModel(
     private val log = Logger.withTag("Inbox")
 
     private val searchTerm = MutableStateFlow<String?>(null)
+
+    private val _searchesMessages = MutableStateFlow(false)
+    /** Whether the search looks through messages instead of chat names. Every new search starts with chats. */
+    val searchesMessages = _searchesMessages.asStateFlow()
+
+    val canSearchMessages = combinedSessions.map { sessions ->
+        sessions.any { it.client.isMessageSearchAvailable }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
     // Kite device-local room presentation state.
     private val localRoomVisibilityOverrides = MutableStateFlow<Set<ScopedRoomKey>>(emptySet())
     private val _latestLocalRoomVisibilityChange = MutableStateFlow<ScopedRoomKey?>(null)
@@ -308,7 +317,10 @@ class InboxViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    private val messageSearch = InboxMessageSearch(combinedSessions, searchTerm)
+    private val messageSearch = InboxMessageSearch(
+        combinedSessions,
+        searchTerm.combine(_searchesMessages) { term, searchesMessages -> term.takeIf { searchesMessages } },
+    )
 
     /** Messages matching the search, from the same rooms that a search by name covers. */
     val messageResults = combine(
@@ -330,7 +342,7 @@ class InboxViewModel(
         )
     }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxMessageResults())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxMessageResults(isSearching = true))
 
     fun loadMoreMessageResults() {
         viewModelScope.launch(Dispatchers.Default) { messageSearch.loadMore() }
@@ -529,6 +541,11 @@ class InboxViewModel(
 
     override fun onSearchCleared() {
         searchTerm.value = null
+        _searchesMessages.value = false
+    }
+
+    fun setSearchesMessages(searchesMessages: Boolean) {
+        _searchesMessages.value = searchesMessages
     }
 
     override fun getPossibleActions(): Set<Action.Inbox> = Action.Inbox.entries.toSet()

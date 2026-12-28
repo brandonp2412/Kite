@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -81,11 +82,13 @@ import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.model.InboxViewModel
 import chat.schildi.revenge.model.IncomingShare
 import chat.schildi.revenge.model.MessageForward
+import chat.schildi.revenge.model.toMessageSearchTerm
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
 import chat.schildi.resources.toStringHolder
 import chat.schildi.theme.scExposures
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -97,6 +100,7 @@ import shire.res.generated.resources.empty_screen_placeholder_inbox
 val LocalInboxListState = compositionLocalOf<LazyListState?> { null }
 
 private val KiteSearchBarReserve = 88.dp
+private val SearchModeButtonReserve = 56.dp
 
 // Animate a changed inbox order without overshoot. Reuse the specs for every row.
 private val inboxRowEnterSpec = tween<Float>(durationMillis = 120)
@@ -135,16 +139,24 @@ fun InboxScreen(
         ?.firstOrNull { it.isCurrentlyVisible }
         ?: accountsSorted?.firstOrNull()
 
+    val incomingShare = IncomingShare.share.collectAsState(null).value
+    val pendingForward = MessageForward.pending.collectAsState(null).value
+    // While choosing a chat to forward or share to, only chats are useful.
+    val offerMessageSearch = viewModel.canSearchMessages.collectAsState().value &&
+        searchQuery.toMessageSearchTerm() != null &&
+        pendingForward == null &&
+        incomingShare == null
+    val showMessages = offerMessageSearch && viewModel.searchesMessages.collectAsState().value
+
     // Searches scroll independently; the normal inbox anchor survives compact
     // split-pane navigation because it is owned by the persistent window root.
     val retainedListState = LocalInboxListState.current
     val listState = if (searchQuery.isNullOrBlank() && retainedListState != null) {
         retainedListState
     } else {
-        key(searchQuery) { rememberLazyListState() }
+        key(searchQuery, showMessages) { rememberLazyListState() }
     }
     val drafts = DraftRepo.roomsWithDrafts.collectAsState(persistentSetOf())
-    val pendingForward = MessageForward.pending.collectAsState(null).value
     // Read inbox-wide unread preferences once instead of collecting them separately in every row.
     val unreadCountPreferences = RoomUnreadCountPreferences(
         allowSilentUnreadCount = ScPrefs.RENDER_SILENT_UNREAD.value(),
@@ -192,13 +204,9 @@ fun InboxScreen(
                 }
 
                 val roomsState = viewModel.filteredRooms.collectAsState().value
-                val rooms = roomsState?.rooms
-                val incomingShare = IncomingShare.share.collectAsState(null).value
+                val rooms = if (showMessages) persistentListOf() else roomsState?.rooms
                 val messageResults = viewModel.messageResults.collectAsState().value
-                // While choosing a chat to forward or share to, only chats are useful.
-                val messages = messageResults.messages.takeIf {
-                    roomsState?.searchTerm != null && pendingForward == null && incomingShare == null
-                }.orEmpty()
+                val messages = messageResults.messages.takeIf { showMessages }.orEmpty()
                 val roomsByRoomId = viewModel.roomsByRoomId.collectAsState().value
                 val dmsByHeroes = viewModel.dmsByHeroes.collectAsState().value
                 val needsAccountDisambiguation =
@@ -247,7 +255,7 @@ fun InboxScreen(
                             title = Res.string.empty_screen_placeholder_inbox.toStringHolder(),
                             icon = rememberVectorPainter(Icons.Default.Inbox),
                             // Without a rendered term this shows that the search is still running.
-                            renderedSearchTerm = roomsState.searchTerm.takeUnless { messageResults.isSearching },
+                            renderedSearchTerm = roomsState.searchTerm.takeUnless { showMessages && messageResults.isSearching },
                             isLoading = false,
                             modifier = Modifier.fillMaxSize(),
                         ) {
@@ -274,7 +282,8 @@ fun InboxScreen(
                         val extraContentPadding = LocalDensity.current.run {
                             PaddingValues(
                                 top = pendingTransferHeight.intValue.toDp(),
-                                bottom = KiteSearchBarReserve,
+                                bottom = KiteSearchBarReserve +
+                                    if (offerMessageSearch) SearchModeButtonReserve else 0.dp,
                             )
                         }
                         LazyColumn(
@@ -374,10 +383,7 @@ fun InboxScreen(
                 }
             }
 
-            KiteInboxSearchBar(
-                viewModel = viewModel,
-                query = searchQuery,
-                account = preferredAccount,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
@@ -386,7 +392,22 @@ fun InboxScreen(
                         end = Dimens.windowPadding,
                         bottom = compactSearchBottomPadding,
                     ),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Dimens.listPadding),
+            ) {
+                if (offerMessageSearch) {
+                    SearchModeButton(
+                        searchesMessages = showMessages,
+                        onClick = { viewModel.setSearchesMessages(!showMessages) },
+                    )
+                }
+                KiteInboxSearchBar(
+                    viewModel = viewModel,
+                    query = searchQuery,
+                    account = preferredAccount,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

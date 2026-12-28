@@ -62,7 +62,8 @@ class InboxMessageSearch(combinedSessions: CombinedSessions, searchTerm: Flow<St
                     searchSessions(sessions.map { it.client }.filter { it.isMessageSearchAvailable })
                 }
             } else {
-                flowOf(InboxMessageSearchState())
+                // Nothing has been searched yet, so this must not read as "no results".
+                flowOf(InboxMessageSearchState(isSearching = true))
             }
         }
         .debounce { if (it.isSearching && it.results.isEmpty()) EMPTY_RESULTS_DEBOUNCE_MS else 0L }

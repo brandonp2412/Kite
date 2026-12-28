@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,32 @@ import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayNam
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.inbox_search_messages
+import shire.res.generated.resources.inbox_search_switch_to_chats
+import shire.res.generated.resources.inbox_search_switch_to_messages
+
+/** Switches the inbox search between chat names and messages. Floats over the results. */
+@Composable
+fun SearchModeButton(
+    searchesMessages: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        elevation = ButtonDefaults.elevatedButtonElevation(),
+        modifier = modifier,
+    ) {
+        Text(
+            stringResource(
+                if (searchesMessages) {
+                    Res.string.inbox_search_switch_to_chats
+                } else {
+                    Res.string.inbox_search_switch_to_messages
+                },
+            ),
+        )
+    }
+}
 
 @Composable
 fun MessageSearchHeader(searchTerm: String, modifier: Modifier = Modifier) {
