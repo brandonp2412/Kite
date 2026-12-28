@@ -123,18 +123,7 @@ fun ImageMessage(
                 Modifier.padding(Dimens.Conversation.messageBubbleInnerPadding),
             )
         }
-        val shape = if (inReplyTo == null && messageMetadata?.preFormattedContent == null) {
-            LocalMessageBubbleShape.current
-        } else {
-            val topRadius = 0.dp
-            val bottomRadius = Dimens.Conversation.messageBubbleCornerRadius
-            RoundedCornerShape(
-                topStart = topRadius,
-                topEnd = topRadius,
-                bottomStart = bottomRadius,
-                bottomEnd = bottomRadius,
-            )
-        }
+        val shape = timelineMediaShape(hasCaption, inReplyTo != null)
         ImageMessageContent(
             model = MediaRequestData(source, MediaRequestData.Kind.Content),
             blurhash = blurhash,
@@ -324,6 +313,18 @@ internal fun timelineImageMaxHeight(context: MessageRenderContext): Dp = when (c
     MessageRenderContext.IN_REPLY_TO -> Dimens.Conversation.imageRepliedToMaxHeight
 }
 
+/** Media below a caption or reply joins it with a straight edge and rounds only the bubble's bottom. */
+@Composable
+internal fun timelineMediaShape(hasCaption: Boolean, hasReply: Boolean): Shape =
+    if (hasCaption || hasReply) {
+        RoundedCornerShape(
+            bottomStart = Dimens.Conversation.messageBubbleCornerRadius,
+            bottomEnd = Dimens.Conversation.messageBubbleCornerRadius,
+        )
+    } else {
+        LocalMessageBubbleShape.current
+    }
+
 // Portrait images must not squeeze their captions into a narrow column.
 // Keep the width stable across portrait aspect-ratio corrections after decode.
 internal fun captionMediaWidth(aspectRatio: Float): Dp {
@@ -331,7 +332,7 @@ internal fun captionMediaWidth(aspectRatio: Float): Dp {
     return (220.dp * ratio.coerceAtLeast(1f)).coerceAtMost(320.dp)
 }
 
-private fun aspectRatioOrNull(width: Long?, height: Long?): Float? {
+internal fun aspectRatioOrNull(width: Long?, height: Long?): Float? {
     val safeWidth = width?.takeIf { it > 0 } ?: return null
     val safeHeight = height?.takeIf { it > 0 } ?: return null
     return safeWidth.toFloat() / safeHeight

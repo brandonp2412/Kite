@@ -5,20 +5,20 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.model.conversation.MessageMetadata
 import com.beeper.android.messageformat.MatrixBodyParseResult
@@ -71,13 +71,17 @@ fun VideoMessage(
     threadInfo: EventThreadInfo?,
     modifier: Modifier = Modifier,
 ) {
-    val captionLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val hasCaption = messageMetadata?.preFormattedContent != null
+    val captionedTimelineVideo = hasCaption && LocalMessageRenderContext.current == MessageRenderContext.NORMAL
+    var displayAspectRatio by remember(width, height) {
+        mutableFloatStateOf(aspectRatioOrNull(width, height) ?: 1f)
+    }
     MessageBubble(
         isOwn = isOwn,
         timestamp = timestamp,
-        modifier = modifier,
+        modifier = if (captionedTimelineVideo) modifier.width(captionMediaWidth(displayAspectRatio)) else modifier,
         padding = PaddingValues(Dimens.Conversation.imageBubbleInnerPadding),
-        contentTextLayoutResult = captionLayoutResult.value,
+        contentTextLayoutResult = null,
         isMediaOverlay = true,
         allowTimestampOverlay = messageMetadata?.preFormattedContent?.allowTimestampOverlay() != false,
     ) {
@@ -88,21 +92,7 @@ fun VideoMessage(
                 Modifier.padding(Dimens.Conversation.messageBubbleInnerPadding),
             )
         }
-        val shape = if (inReplyTo == null && messageMetadata?.preFormattedContent == null) {
-            LocalMessageBubbleShape.current
-        } else {
-            val topRadius = if (inReplyTo == null) Dimens.Conversation.messageBubbleCornerRadius else 0.dp
-            val bottomRadius = if (messageMetadata?.preFormattedContent == null)
-                Dimens.Conversation.messageBubbleCornerRadius
-            else
-                0.dp
-            RoundedCornerShape(
-                topStart = topRadius,
-                topEnd = topRadius,
-                bottomStart = bottomRadius,
-                bottomEnd = bottomRadius,
-            )
-        }
+        val shape = timelineMediaShape(hasCaption, inReplyTo != null)
         VideoMessageContent(
             model = MediaRequestData(
                 source,
@@ -120,7 +110,8 @@ fun VideoMessage(
             },
             caption = messageMetadata?.preFormattedContent,
             shape = shape,
-            onCaptionTextLayout = { captionLayoutResult.value = it }
+            displayAspectRatio = displayAspectRatio,
+            onDecodedAspectRatio = { ratio -> displayAspectRatio = ratio },
         )
     }
 }
@@ -137,7 +128,8 @@ fun ColumnScope.VideoMessageContent(
     maxHeight: Dp,
     caption: MatrixBodyParseResult? = null,
     shape: Shape = Dimens.Conversation.messageBubbleShape,
-    onCaptionTextLayout: (TextLayoutResult?) -> Unit = {},
+    displayAspectRatio: Float? = null,
+    onDecodedAspectRatio: ((Float) -> Unit)? = null,
 ) {
     ImageMessageContent(
         model = model,
@@ -150,7 +142,8 @@ fun ColumnScope.VideoMessageContent(
         maxHeight = maxHeight,
         caption = caption,
         shape = shape,
-        onCaptionTextLayout = onCaptionTextLayout,
+        displayAspectRatio = displayAspectRatio,
+        onDecodedAspectRatio = onDecodedAspectRatio,
     ) {
         VideoContentOverlay()
     }
