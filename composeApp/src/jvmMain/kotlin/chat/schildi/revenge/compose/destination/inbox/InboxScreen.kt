@@ -328,9 +328,6 @@ fun InboxScreen(
                                 )
                             }
                             if (messages.isNotEmpty()) {
-                                item(key = "messages-header", contentType = "messages-header") {
-                                    MessageSearchHeader(roomsState.searchTerm.orEmpty())
-                                }
                                 items(
                                     messages,
                                     key = { found ->

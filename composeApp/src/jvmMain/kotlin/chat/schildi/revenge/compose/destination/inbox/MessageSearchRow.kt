@@ -14,8 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +36,6 @@ import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayName
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
-import shire.res.generated.resources.inbox_search_messages
 import shire.res.generated.resources.inbox_search_switch_to_chats
 import shire.res.generated.resources.inbox_search_switch_to_messages
 
@@ -64,21 +61,6 @@ fun SearchModeButton(
             ),
         )
     }
-}
-
-@Composable
-fun MessageSearchHeader(searchTerm: String, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(Res.string.inbox_search_messages, searchTerm.trim()),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = Dimens.windowPadding, vertical = Dimens.listPadding)
-            .semantics { heading() },
-    )
 }
 
 /** A message found by the inbox search. Opens its chat at that message. */
