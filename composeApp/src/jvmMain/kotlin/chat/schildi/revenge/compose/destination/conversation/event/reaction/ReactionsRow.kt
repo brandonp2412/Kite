@@ -68,7 +68,7 @@ fun ColumnScope.ReactionsRow(
         // text, while retaining a measured reaction row for smooth scrolling.
         modifier = modifier.align(alignment).layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            val overlap = minOf(12.dp.roundToPx(), placeable.height)
+            val overlap = minOf(8.dp.roundToPx(), placeable.height)
             // Reserve only the visible portion of the reaction, not the overlap.
             layout(placeable.width, placeable.height - overlap) {
                 placeable.placeRelative(0, -overlap)
