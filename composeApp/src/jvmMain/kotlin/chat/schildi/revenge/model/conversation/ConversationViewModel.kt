@@ -1,5 +1,6 @@
 package chat.schildi.revenge.model.conversation
 
+import chat.schildi.revenge.model.RevengeRoomListDataSource
 import chat.schildi.revenge.model.VoiceRecordingState
 import chat.schildi.revenge.util.voice.RecordedVoiceMessage
 import chat.schildi.revenge.util.voice.VoiceRecorder
@@ -398,9 +399,17 @@ class ConversationViewModel(
         .map { it as? JoinedRoom }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val roomInfo = baseRoom.flatMapLatest {
-        it?.roomInfoFlow ?: flowOf(null)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    // The inbox already knows the name, avatar and member count of the room being opened. Use them
+    // until the SDK has opened it, so the header and sender gutter don't change after the first frame.
+    private val roomInfoFromList = RevengeRoomListDataSource.peekRoomInfo(sessionId, roomId)
+
+    override val roomInfo: StateFlow<RoomInfo?> = baseRoom.flatMapLatest { room ->
+        room?.roomInfoFlow ?: loadStateHolder.state.map { loadState ->
+            roomInfoFromList.takeUnless {
+                loadState.any { it.checkpoint is LoadCheckPoint.Room && it.state == CheckpointLoadState.FAILED }
+            }
+        }.distinctUntilChanged()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, roomInfoFromList)
 
     val typingUsers = joinedRoom.flatMapLatest { joined ->
         joined?.roomTypingMembersFlow?.map { it.toPersistentList() } ?: flowOf(null)

@@ -292,13 +292,16 @@ class InboxViewModel(
     /**
      * Rooms filtered for Kite's personal inbox. The Rust SDK room-list remains the
      * source of truth; this only excludes spaces and ranks local name matches.
+     * Null while the room list is still loading.
      */
     val filteredRooms = combine(
         allRooms,
         searchTerm,
         UiState.sessionIdOrder,
         localRoomVisibilityOverrides,
-    ) { rooms, searchTerm, sessionIdOrder, localRoomVisibilityOverrides ->
+        roomListDataSource.isLoaded,
+    ) { rooms, searchTerm, sessionIdOrder, localRoomVisibilityOverrides, isLoaded ->
+        if (rooms.isEmpty() && !isLoaded) return@combine null
         RoomListState(
             rooms = filterKiteInboxItems(
                 items = rooms.filter { it.key !in localRoomVisibilityOverrides },

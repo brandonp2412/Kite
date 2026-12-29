@@ -125,7 +125,7 @@ fun ConversationTopNavigation(
     selectionActions: MessageSelectionActions? = null,
     isSearchVisible: Boolean = false,
 ) {
-    val roomInfo = viewModel.roomInfo.collectAsState(null).value
+    val roomInfo = viewModel.roomInfo.collectAsState().value
     val title = if ((viewModel as? ConversationViewModel)?.threadId?.collectAsState()?.value != null) {
         roomInfo?.name?.let {
             stringResource(Res.string.thread_in, it)

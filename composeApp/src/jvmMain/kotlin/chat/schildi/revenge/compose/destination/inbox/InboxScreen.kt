@@ -91,6 +91,8 @@ import chat.schildi.theme.scExposures
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
@@ -98,6 +100,16 @@ import shire.res.generated.resources.action_account_management
 import shire.res.generated.resources.empty_screen_placeholder_inbox
 
 val LocalInboxListState = compositionLocalOf<LazyListState?> { null }
+
+/** Lets a cold start keep its splash screen up until the inbox has its rows in place. */
+object InboxFirstContent {
+    private val _isRendered = MutableStateFlow(false)
+    val isRendered = _isRendered.asStateFlow()
+
+    internal fun markRendered() {
+        _isRendered.value = true
+    }
+}
 
 private val KiteSearchBarReserve = 88.dp
 private val SearchModeButtonReserve = 56.dp
@@ -184,6 +196,10 @@ fun InboxScreen(
                 .imePadding()
         ) {
             val compact = maxWidth < Dimens.compactActionBarThreshold
+            val roomsState = viewModel.filteredRooms.collectAsState().value
+            if (roomsState != null && (preferredAccount != null || roomsState.rooms.isEmpty())) {
+                LaunchedEffect(Unit) { InboxFirstContent.markRendered() }
+            }
             val navigationBottomPadding = WindowInsets.navigationBars
                 .asPaddingValues()
                 .calculateBottomPadding()
@@ -203,7 +219,6 @@ fun InboxScreen(
                     DiagnosticsRow(Modifier.fillMaxWidth())
                 }
 
-                val roomsState = viewModel.filteredRooms.collectAsState().value
                 val rooms = if (showMessages) persistentListOf() else roomsState?.rooms
                 val messageResults = viewModel.messageResults.collectAsState().value
                 val messages = messageResults.messages.takeIf { showMessages }.orEmpty()
@@ -402,6 +417,8 @@ fun InboxScreen(
                     viewModel = viewModel,
                     query = searchQuery,
                     account = preferredAccount,
+                    // Accounts and rooms load separately; rooms without an account are still loading.
+                    isLoading = roomsState == null || preferredAccount == null && roomsState.rooms.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -409,12 +426,16 @@ fun InboxScreen(
     }
 }
 
-// Static placeholders match the 80 dp inbox rows until the local SDK room list
+// Static placeholders sit exactly where the 80 dp inbox rows will be until the local SDK room list
 // is ready. No shimmer, image loading, polling, or retained hidden conversations.
 @Composable
 private fun InboxLoadingRows() {
     val shade = MaterialTheme.colorScheme.surfaceContainerHigh
-    Column(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+    Column(
+        Modifier.fillMaxSize()
+            .padding(top = Dimens.Inbox.listContentPadding)
+            .clearAndSetSemantics { },
+    ) {
         repeat(8) {
             Row(
                 Modifier.fillMaxWidth().height(Dimens.Inbox.rowMinHeight)

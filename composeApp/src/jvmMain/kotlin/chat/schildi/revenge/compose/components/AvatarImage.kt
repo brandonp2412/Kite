@@ -43,6 +43,9 @@ import io.element.android.libraries.matrix.ui.media.animated.allowAnimatedImageD
 
 private const val NETWORK_FALLBACK_ALPHA = 0.5f
 
+/** Photos from the disk cache arrive well within this. Initials shown before that only flash. */
+private const val INITIALS_DELAY_MILLIS = 400L
+
 @Composable
 fun AvatarImage(
     source: MediaSource?,
@@ -81,6 +84,8 @@ fun AvatarImage(
         ) {
             val painterState = painter.state.collectAsState().value
             val loaded = painterState is AsyncImagePainter.State.Success
+            val failed = painterState is AsyncImagePainter.State.Error
+            val showInitials = rememberTransientLoadingVisible(forceVisible = failed, delayMillis = INITIALS_DELAY_MILLIS)
             // Keep the same size and fallback in place while an asynchronously
             // decoded image is revealed. Replacing initials with a photo in one
             // frame was particularly noticeable when opening a conversation.
@@ -97,7 +102,8 @@ fun AvatarImage(
                         size = size,
                         fallbackColorSource = fallbackColorSource,
                         sessionId = sessionId,
-                        isError = painterState is AsyncImagePainter.State.Error,
+                        isError = failed,
+                        showInitials = showInitials,
                     )
                 }
                 if (loaded) {
@@ -124,7 +130,13 @@ fun AvatarFallback(
     fallbackColorSource: MediaSource? = null,
     sessionId: SessionId? = LocalSessionId.current,
     isError: Boolean = false,
+    showInitials: Boolean = true,
 ) {
+    if (!showInitials) {
+        // Same shade as the inbox placeholder rows, so the photo is the only visible change.
+        Box(modifier.size(size).background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+        return
+    }
     val stateColor = if (ScPrefs.RENDER_AVATAR_STATES.value()) animateColorAsState(
         if (isError) {
             MaterialTheme.colorScheme.error.copy(alpha = 0.5f)

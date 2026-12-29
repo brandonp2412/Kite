@@ -1,11 +1,11 @@
 package chat.schildi.revenge.model
 
+import chat.schildi.revenge.LoadedSession
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.lib.preferences.ScPref
 import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
-import chat.schildi.revenge.CombinedSessions
 import chat.schildi.revenge.MessageFormatDefaults
 import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
@@ -16,7 +16,10 @@ import chat.schildi.revenge.util.mergeLists
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
+import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.ScSdkInboxSettings
 import io.element.android.libraries.matrix.api.roomlist.ScSdkRoomSortOrder
@@ -24,10 +27,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -40,7 +48,8 @@ val RevengeRoomListDataSource = RoomListDataSource()
 
 @Inject
 class RoomListDataSource(
-    private val combinedSessions: CombinedSessions = UiState.combinedSessions,
+    /** Null until the sessions are restored. */
+    private val sessions: StateFlow<List<LoadedSession>?> = UiState.restoredSessions,
     private val scPreferencesStore: ScPreferencesStore = RevengePrefs,
     private val localNotificationModes: LocalNotificationModes = RevengeLocalNotificationModes,
 ) {
@@ -66,7 +75,7 @@ class RoomListDataSource(
     @OptIn(FlowPreview::class)
     fun observeInvalidationSignals(scope: CoroutineScope) {
         // Room summaries need manual invalidation for notification settings changes
-        combinedSessions.flatMerge(
+        sessions.filterNotNull().flatMerge(
             map = { session ->
                 session.client.notificationSettingsService.notificationSettingsChangeFlow
                     .debounce(500.milliseconds)
@@ -78,7 +87,7 @@ class RoomListDataSource(
             .onStart {
                 // Rebuild once to account for lost updates, which is a real problem for some reason,
                 // initial room lists are emitted without settings?
-                combinedSessions.value.forEach {
+                sessions.value?.forEach {
                     try {
                         it.client.roomListService.allRooms.rebuildSummaries()
                     } catch (e: Exception) {
@@ -93,9 +102,10 @@ class RoomListDataSource(
     /**
      * All rooms for the current account selection, merged together with appropriate sort order.
      * Shared, so that the room list is only built once however many places observe it.
+     * Emits nothing before the sessions are restored: an empty list would read as "no chats".
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val allRooms = combinedSessions.flatMergeCombinedWith(
+    val allRooms = sessions.filterNotNull().flatMergeCombinedWith(
         map = { input, _ ->
             // New list input often means that only few room summaries actually changed.
             // If we cache previous built scoped summaries, we can decrease memory allocations significantly.
@@ -157,4 +167,23 @@ class RoomListDataSource(
         .flowOn(Dispatchers.Default)
         .shareIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
 
+    /**
+     * Whether every account knows its rooms. A freshly signed in account has an empty [allRooms]
+     * until its first sync, which doesn't mean that there are no chats.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val isLoaded: Flow<Boolean> = sessions.flatMapLatest { sessions ->
+        when {
+            sessions == null -> flowOf(false)
+            sessions.isEmpty() -> flowOf(true)
+            else -> combine(sessions.map { it.client.roomListService.allRooms.loadingState }) { states ->
+                states.all { it is RoomList.LoadingState.Loaded }
+            }
+        }
+    }.distinctUntilChanged()
+
+    /** What the room list already knows about a room, without waiting for the SDK to open it. */
+    fun peekRoomInfo(sessionId: SessionId, roomId: RoomId): RoomInfo? = allRooms.replayCache.lastOrNull()
+        ?.firstOrNull { it.summary.roomId == roomId && it.sessionId == sessionId }
+        ?.summary?.info
 }

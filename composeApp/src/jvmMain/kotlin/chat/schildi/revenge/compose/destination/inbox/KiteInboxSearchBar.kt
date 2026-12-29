@@ -53,6 +53,7 @@ fun KiteInboxSearchBar(
     viewModel: InboxViewModel,
     query: String?,
     account: InboxAccount?,
+    isLoading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val handler = LocalKeyboardActionHandler.current
@@ -134,7 +135,8 @@ fun KiteInboxSearchBar(
                                 displayName = account.displayName ?: account.sessionId.value,
                                 contentDescription = stringResource(Res.string.hint_settings),
                             )
-                        } else {
+                        } else if (!isLoading) {
+                            // While loading, a gear would only flash before the account's avatar.
                             Icon(
                                 Icons.Default.Settings,
                                 contentDescription = stringResource(Res.string.hint_settings),

@@ -10,6 +10,9 @@ package io.element.android.libraries.matrix.impl.roomlist
 
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.services.analytics.api.AnalyticsService
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,10 +59,7 @@ class RoomSummaryListProcessor(
         // Timber.d("Apply room list update: ${update.describe()}")
         when (update) {
             is RoomListEntriesUpdate.Append -> {
-                val roomSummaries = update.values.map {
-                    buildSummaryForRoomListEntry(it)
-                }
-                addAll(roomSummaries)
+                addAll(buildSummariesForRoomListEntries(update.values))
             }
             is RoomListEntriesUpdate.PushBack -> {
                 val roomSummary = buildSummaryForRoomListEntry(update.value)
@@ -82,7 +82,7 @@ class RoomSummaryListProcessor(
             }
             is RoomListEntriesUpdate.Reset -> {
                 clear()
-                addAll(update.values.map { buildSummaryForRoomListEntry(it) })
+                addAll(buildSummariesForRoomListEntries(update.values))
             }
             RoomListEntriesUpdate.PopBack -> {
                 removeLastOrNull()
@@ -97,6 +97,12 @@ class RoomSummaryListProcessor(
                 subList(update.length.toInt(), size).clear()
             }
         }
+    }
+
+    // On a cold start this is the whole inbox. Each room waits on several SDK calls, so building
+    // them one after another kept the inbox on its placeholder for about a second.
+    private suspend fun buildSummariesForRoomListEntries(entries: List<Room>): List<RoomSummary> = coroutineScope {
+        entries.map { async { buildSummaryForRoomListEntry(it) } }.awaitAll()
     }
 
     private suspend fun buildSummaryForRoomListEntry(entry: Room): RoomSummary {
@@ -119,6 +125,9 @@ class RoomSummaryListProcessor(
         val updatesDescription = updates.description()
         mutex.withLock {
             val current = roomSummaries.replayCache.lastOrNull()
+            // Nothing to rebuild before the SDK delivered its first list. Emitting here would
+            // announce an empty room list.
+            if (current == null && updates.isEmpty()) return@withLock
             val mutableRoomSummaries = current.orEmpty().toMutableList()
             block(mutableRoomSummaries)
 

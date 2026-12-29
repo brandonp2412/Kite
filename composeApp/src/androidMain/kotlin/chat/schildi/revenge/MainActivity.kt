@@ -10,6 +10,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +36,7 @@ import chat.schildi.revenge.actions.KeyboardActionHandler
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.WindowContent
 import chat.schildi.revenge.compose.components.rememberScaledDensity
+import chat.schildi.revenge.compose.destination.inbox.InboxFirstContent
 import chat.schildi.revenge.compose.media.LocalImageLoaderHolder
 import chat.schildi.revenge.model.DraftKey
 import chat.schildi.revenge.model.IncomingShare
@@ -45,7 +50,9 @@ import chat.schildi.theme.prefersDarkTheme
 import co.touchlab.kermit.Logger
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     private val log = Logger.withTag("MainActivity")
@@ -74,9 +81,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
-        splashScreen.setKeepOnScreenCondition {
-            !UiState.initialClientRestoreComplete.value
-        }
+        splashScreen.setKeepOnScreenCondition { !firstContentReady }
         super.onCreate(savedInstanceState)
         AndroidReadNotificationSync.launch()
         enableEdgeToEdge()
@@ -123,6 +128,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Observed from the very first composition, so that every screen starts with known insets.
+            val systemBars = WindowInsets.systemBars
+            val insetsDensity = LocalDensity.current
+            LaunchedEffect(Unit) {
+                awaitFirstContent(destinationStateHolder) {
+                    systemBars.getTop(insetsDensity) > 0 || systemBars.getBottom(insetsDensity) > 0
+                }
+            }
+
             val scope = rememberCoroutineScope()
             val context = LocalContext.current
             val handler = remember(context, scope) {
@@ -161,6 +175,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private var keyHandler: KeyboardActionHandler? = null
+
+    /**
+     * Compose already lays out behind the splash screen, so let the first frame settle there instead
+     * of on screen: its window insets arrive late, and the local inbox often follows shortly.
+     */
+    private suspend fun awaitFirstContent(destinationStateHolder: DestinationStateHolder, hasInsets: () -> Boolean) {
+        UiState.initialClientRestoreComplete.first { it }
+        withTimeoutOrNull(MAX_SETTLE_MILLIS) {
+            // Fullscreen and freeform windows may never get any.
+            snapshotFlow(hasInsets).first { it }
+            val destination = destinationStateHolder.state.value.destination
+            if (destination is Destination.Inbox || destination is Destination.Splash) {
+                InboxFirstContent.isRendered.first { it }
+            }
+        }
+        repeat(2) { withFrameNanos { } }
+        firstContentReady = true
+    }
 
     override fun onResume() {
         super.onResume()
@@ -325,6 +357,12 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** A slower inbox shows its placeholder rows rather than a longer splash screen. */
+        private const val MAX_SETTLE_MILLIS = 300L
+
+        // Per process: only a cold start has content that is still settling.
+        private var firstContentReady = false
+
         internal const val EXTRA_DESTINATION = "destination"
         internal const val EXTRA_WINDOW_ID = "windowId"
     }

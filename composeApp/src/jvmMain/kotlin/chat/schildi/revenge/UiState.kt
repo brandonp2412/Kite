@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -174,7 +175,7 @@ object UiState {
         it.map { SessionId(it.userId) }
     }.distinctUntilChanged()
 
-    val matrixClients = combine(
+    private val restoredClients = combine(
         disabledSessions,
         appGraph.sessionStore.sessionsFlow(),
     ) { disabled, allSessions ->
@@ -226,13 +227,20 @@ object UiState {
             _initialClientRestoreComplete.value = true
         }
         sessions.associateBy { it.sessionId }.toPersistentHashMap()
-    }.stateIn(scope, SharingStarted.Eagerly, persistentHashMapOf())
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val combinedSessions: CombinedSessions = matrixClients.map {
-        it.values.map {
+    val matrixClients = restoredClients.map { it ?: persistentHashMapOf() }
+        .stateIn(scope, SharingStarted.Eagerly, persistentHashMapOf())
+
+    /** Null until the first restore finishes: only after that does an empty list mean there are no accounts. */
+    val restoredSessions: StateFlow<List<LoadedSession>?> = restoredClients.map { clients ->
+        clients?.values?.map {
             LoadedSession(it, appGraph.sessionGraphFactory.create(it))
         }
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val combinedSessions: CombinedSessions = restoredSessions.map { it.orEmpty() }
+        .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
 
     val currentValidSessionIds = combinedSessions.map { it.map { it.client.sessionId.value } }
         .stateIn(scope, SharingStarted.Eagerly, null)
