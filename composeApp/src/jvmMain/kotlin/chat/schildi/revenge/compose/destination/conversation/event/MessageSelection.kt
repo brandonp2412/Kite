@@ -1,6 +1,9 @@
 package chat.schildi.revenge.compose.destination.conversation.event
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -10,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import chat.schildi.revenge.Dimens
 import chat.schildi.theme.scExposures
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
@@ -45,6 +47,12 @@ fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
 }
 
 /**
+ * Selection fades take long enough to see. The app's quick tween is 50 ms, which reads as an
+ * instant switch.
+ */
+fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+
+/**
  * The selection wash, faded in and out. Rows and the gaps between them share one spec, so a
  * selected message and the half-gaps around it change together instead of flashing apart.
  */
@@ -53,7 +61,7 @@ fun animatedSelectionWash(selected: Boolean): Color {
     val wash = selectionHighlightColor()
     return animateColorAsState(
         targetValue = if (selected) wash else wash.copy(alpha = 0f),
-        animationSpec = Dimens.tween(),
+        animationSpec = selectionTween(),
         label = "selectionWash",
     ).value
 }

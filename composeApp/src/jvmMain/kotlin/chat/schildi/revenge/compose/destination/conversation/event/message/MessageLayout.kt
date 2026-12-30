@@ -1,5 +1,6 @@
 package chat.schildi.revenge.compose.destination.conversation.event.message
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import chat.schildi.revenge.Dimens
+import chat.schildi.revenge.compose.destination.conversation.event.selectionTween
 import chat.schildi.theme.LocalMessageStyle
 
 @Composable
@@ -94,6 +96,9 @@ fun MessageLayoutNormal(
             modifier.fillMaxWidth()
         ) {
             val messageStyle = LocalMessageStyle.current
+            // Keep the last check so it can still fade out after selection mode ends.
+            val lastSelectionIndicator = remember { LeadingSlotHolder() }
+            if (selectionIndicator != null) lastSelectionIndicator.indicator = selectionIndicator
             if (!isOwn) {
                 // Reserve a stable leading slot, including in direct rooms without avatars.
                 // Selection replaces its content without moving the message bubble, and the
@@ -105,10 +110,16 @@ fun MessageLayoutNormal(
                         .padding(end = Dimens.Conversation.avatarItemPadding)
                         .width(messageStyle.avatarSize)
                 ) {
-                    if (selectionIndicator != null) {
-                        selectionIndicator()
-                    } else if (showSenderDetails) {
-                        senderAvatar()
+                    Crossfade(
+                        targetState = selectionIndicator != null,
+                        animationSpec = selectionTween(),
+                        label = "selectionLeadingSlot",
+                    ) { selecting ->
+                        if (selecting) {
+                            lastSelectionIndicator.indicator?.invoke()
+                        } else if (showSenderDetails) {
+                            senderAvatar()
+                        }
                     }
                 }
             }
@@ -136,6 +147,10 @@ fun MessageLayoutNormal(
             }
         }
     }
+}
+
+private class LeadingSlotHolder {
+    var indicator: (@Composable () -> Unit)? = null
 }
 
 @Composable

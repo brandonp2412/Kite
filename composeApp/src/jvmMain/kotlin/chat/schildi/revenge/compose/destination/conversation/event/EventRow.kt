@@ -1,6 +1,7 @@
 package chat.schildi.revenge.compose.destination.conversation.event
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import chat.schildi.revenge.DateTimeFormat
 import chat.schildi.revenge.LocalTimeDisplayFormat
@@ -96,6 +98,9 @@ fun EventRow(
     modifier: Modifier = Modifier
 ) {
     val selectedHighlightColor = animatedSelectionWash(isSelected)
+    val ownCheckAlpha by animateFloatAsState(
+        if (selectionActive) 1f else 0f, selectionTween(), label = "ownSelectionCheck",
+    )
     val backgroundHighlightColor = animateColorAsState(
         if (highlight == EventHighlight.ACTION_TARGET) {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
@@ -255,7 +260,7 @@ fun EventRow(
                         )
                     }
                 }
-                if (selectionActive && selectable && event.isOwn) {
+                if (selectable && event.isOwn && ownCheckAlpha > 0f) {
                     // Outgoing messages already have unused space on the left.
                     Box(Modifier.matchParentSize()) {
                         MessageSelectionIndicator(
@@ -263,7 +268,8 @@ fun EventRow(
                             onClick = toggleSelection,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .size(LocalMessageStyle.current.avatarSize),
+                                .size(LocalMessageStyle.current.avatarSize)
+                                .graphicsLayer { alpha = ownCheckAlpha },
                         )
                     }
                 }
