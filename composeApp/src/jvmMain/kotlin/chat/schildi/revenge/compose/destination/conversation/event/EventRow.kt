@@ -95,7 +95,7 @@ fun EventRow(
     onShowInfo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedHighlightColor = selectionHighlightColor()
+    val selectedHighlightColor = animatedSelectionWash(isSelected)
     val backgroundHighlightColor = animateColorAsState(
         if (highlight == EventHighlight.ACTION_TARGET) {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
@@ -170,12 +170,10 @@ fun EventRow(
                     // so a second long-press can select message text.
                     addClickListener = !messageActionMenuOpen && !selectionActive,
                 )
-                .background(
-                    if (isSelected) selectedHighlightColor else backgroundHighlightColor,
-                    // Selected rows are full-width bands; round bubble corners must not
-                    // create slivers between two consecutive selected messages.
-                    if (isSelected) RectangleShape else Dimens.Conversation.messageBubbleShape,
-                )
+                .background(backgroundHighlightColor, Dimens.Conversation.messageBubbleShape)
+                // Selected rows are full-width bands; round bubble corners must not
+                // create slivers between two consecutive selected messages.
+                .background(selectedHighlightColor, RectangleShape)
                 .padding(horizontal = Dimens.Conversation.timelineHorizontalPadding)
         ) {
             val threadInfo = event.threadInfo()

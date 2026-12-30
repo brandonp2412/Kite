@@ -13,8 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.HorizontalAlignmentLine
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import chat.schildi.revenge.Dimens
@@ -59,16 +57,6 @@ fun MessageLayout(
     }
 }
 
-/** Vertical middle of the bubble, so the selection check ignores the sender name above it. */
-private val BubbleCenter = HorizontalAlignmentLine(::minOf)
-
-private fun Modifier.provideBubbleCenter() = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height, mapOf(BubbleCenter to placeable.height / 2)) {
-        placeable.place(0, 0)
-    }
-}
-
 @Composable
 fun MessageLayoutNormal(
     isOwn: Boolean,
@@ -108,14 +96,12 @@ fun MessageLayoutNormal(
             val messageStyle = LocalMessageStyle.current
             if (!isOwn) {
                 // Reserve a stable leading slot, including in direct rooms without avatars.
-                // Selection replaces its content without moving the message bubble.
+                // Selection replaces its content without moving the message bubble, and the
+                // check sits exactly where the profile picture was.
                 BoxWithDirection(
                     mainLayoutDirection,
                     Modifier
-                        .then(
-                            if (selectionIndicator != null) Modifier.alignBy { it.measuredHeight / 2 }
-                            else Modifier.align(Alignment.Top)
-                        )
+                        .align(Alignment.Top)
                         .padding(end = Dimens.Conversation.avatarItemPadding)
                         .width(messageStyle.avatarSize)
                 ) {
@@ -128,7 +114,6 @@ fun MessageLayoutNormal(
             }
             Column(
                 Modifier
-                    .then(if (selectionIndicator != null) Modifier.alignBy(BubbleCenter) else Modifier)
                     .padding(
                         end = if (isOwn || !showSenderDetails) {
                             messageStyle.otherSideMarginOutgoing
@@ -144,7 +129,7 @@ fun MessageLayoutNormal(
                             senderName()
                         }
                     }
-                    BoxWithDirection(mainLayoutDirection, messageContentModifier.provideBubbleCenter()) {
+                    BoxWithDirection(mainLayoutDirection, messageContentModifier) {
                         messageContent()
                     }
                 }

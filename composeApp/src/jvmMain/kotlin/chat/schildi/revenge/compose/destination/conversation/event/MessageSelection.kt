@@ -1,5 +1,6 @@
 package chat.schildi.revenge.compose.destination.conversation.event
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -9,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import chat.schildi.revenge.Dimens
 import chat.schildi.theme.scExposures
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
@@ -40,6 +42,20 @@ fun EventTimelineItem.isKiteSelectableMessage(): Boolean =
 @Composable
 fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
     accentColor.copy(alpha = if (isDarkTheme) 0.34f else 0.24f)
+}
+
+/**
+ * The selection wash, faded in and out. Rows and the gaps between them share one spec, so a
+ * selected message and the half-gaps around it change together instead of flashing apart.
+ */
+@Composable
+fun animatedSelectionWash(selected: Boolean): Color {
+    val wash = selectionHighlightColor()
+    return animateColorAsState(
+        targetValue = if (selected) wash else wash.copy(alpha = 0f),
+        animationSpec = Dimens.tween(),
+        label = "selectionWash",
+    ).value
 }
 
 @Composable

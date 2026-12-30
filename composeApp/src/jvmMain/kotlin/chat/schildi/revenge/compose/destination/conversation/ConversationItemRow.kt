@@ -22,7 +22,7 @@ import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.compose.destination.conversation.event.EventHighlight
 import chat.schildi.revenge.compose.destination.conversation.event.EventRow
-import chat.schildi.revenge.compose.destination.conversation.event.selectionHighlightColor
+import chat.schildi.revenge.compose.destination.conversation.event.animatedSelectionWash
 import chat.schildi.revenge.compose.destination.conversation.event.MessageSwipeConfig
 import chat.schildi.revenge.compose.destination.conversation.virtual.DayHeaderRow
 import chat.schildi.revenge.compose.destination.conversation.virtual.MessageTimeGapHeader
@@ -166,16 +166,19 @@ fun ConversationItemRow(
                     olderMessageSelected = olderMessageSelected,
                     showTimeMarker = showTimeMarker,
                 )
-                val highlightColor = selectionHighlightColor()
+                val olderHalfColor = animatedSelectionWash(gapHighlight.olderHalf)
+                val newerHalfColor = animatedSelectionWash(gapHighlight.newerHalf)
                 Spacer(Modifier.fillMaxWidth().height(messageGapBeforeEvent(
                     hasOlderVisibleMessage = directPreviousEvent != null,
                     hasUnreadSeparator = showUnreadLine,
                 )).drawBehind {
-                    // One rectangle when both halves are set, so no seam shows between them.
-                    val top = if (gapHighlight.olderHalf) 0f else size.height / 2
-                    val bottom = if (gapHighlight.newerHalf) size.height else size.height / 2
-                    if (bottom > top) {
-                        drawRect(highlightColor, Offset(0f, top), Size(size.width, bottom - top))
+                    // One rectangle when both halves match, so no seam shows between them.
+                    if (olderHalfColor == newerHalfColor) {
+                        drawRect(olderHalfColor)
+                    } else {
+                        val half = size.height / 2
+                        drawRect(olderHalfColor, Offset.Zero, Size(size.width, half))
+                        drawRect(newerHalfColor, Offset(0f, half), Size(size.width, size.height - half))
                     }
                 })
                 if (showTimeMarker) {
@@ -221,7 +224,7 @@ fun ConversationItemRow(
                 PagingIndicator(isLoading = isForwardPaging)
             }
             val endSpace = Modifier.fillMaxWidth().height(4.dp)
-            Spacer(if (isSelected) endSpace.background(selectionHighlightColor()) else endSpace)
+            Spacer(endSpace.background(animatedSelectionWash(isSelected)))
         }
     }
 }
