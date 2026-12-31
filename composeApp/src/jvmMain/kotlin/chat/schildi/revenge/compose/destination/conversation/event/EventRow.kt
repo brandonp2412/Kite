@@ -269,7 +269,12 @@ fun EventRow(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
                                 .size(LocalMessageStyle.current.avatarSize)
-                                .graphicsLayer { alpha = ownCheckAlpha },
+                                .graphicsLayer {
+                                    // Same pop as the check beside incoming messages.
+                                    alpha = ownCheckAlpha
+                                    scaleX = 0.5f + 0.5f * ownCheckAlpha
+                                    scaleY = scaleX
+                                },
                         )
                     }
                 }

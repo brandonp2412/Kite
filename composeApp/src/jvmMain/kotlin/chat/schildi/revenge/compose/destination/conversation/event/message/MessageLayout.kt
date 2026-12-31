@@ -1,6 +1,6 @@
 package chat.schildi.revenge.compose.destination.conversation.event.message
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import chat.schildi.revenge.Dimens
-import chat.schildi.revenge.compose.destination.conversation.event.selectionTween
+import chat.schildi.revenge.compose.destination.conversation.event.selectionPopTransform
 import chat.schildi.theme.LocalMessageStyle
 
 @Composable
@@ -110,9 +110,10 @@ fun MessageLayoutNormal(
                         .padding(end = Dimens.Conversation.avatarItemPadding)
                         .width(messageStyle.avatarSize)
                 ) {
-                    Crossfade(
+                    AnimatedContent(
                         targetState = selectionIndicator != null,
-                        animationSpec = selectionTween(),
+                        transitionSpec = { selectionPopTransform() },
+                        contentAlignment = Alignment.TopCenter,
                         label = "selectionLeadingSlot",
                     ) { selecting ->
                         if (selecting) {

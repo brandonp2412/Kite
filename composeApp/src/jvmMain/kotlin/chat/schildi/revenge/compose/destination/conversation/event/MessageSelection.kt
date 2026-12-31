@@ -1,6 +1,13 @@
 package chat.schildi.revenge.compose.destination.conversation.event
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
@@ -11,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import chat.schildi.theme.scExposures
@@ -53,6 +61,16 @@ fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
 fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 120, easing = FastOutSlowInEasing)
 
 /**
+ * The check pops in from half size while the old content shrinks away a little faster, so it
+ * reads as one quick motion rather than two half-transparent icons on top of each other.
+ */
+fun selectionPopTransform(): ContentTransform = ContentTransform(
+    targetContentEnter = fadeIn(selectionTween()) + scaleIn(selectionTween(), initialScale = 0.5f),
+    initialContentExit = fadeOut(tween(80)) + scaleOut(tween(80), targetScale = 0.5f),
+    sizeTransform = SizeTransform(clip = false),
+)
+
+/**
  * The selection wash, faded in and out. Rows and the gaps between them share one spec, so a
  * selected message and the half-gaps around it change together instead of flashing apart.
  */
@@ -73,12 +91,19 @@ fun MessageSelectionIndicator(
     modifier: Modifier = Modifier,
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
-        Icon(
-            imageVector = if (selected) Icons.Default.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-            contentDescription = stringResource(
-                if (selected) Res.string.action_deselect_message else Res.string.action_select_message
-            ),
-            tint = if (selected) MaterialTheme.scExposures.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = { selectionPopTransform() },
+            contentAlignment = Alignment.Center,
+            label = "selectionCheck",
+        ) { isSelected ->
+            Icon(
+                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                contentDescription = stringResource(
+                    if (isSelected) Res.string.action_deselect_message else Res.string.action_select_message
+                ),
+                tint = if (isSelected) MaterialTheme.scExposures.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
