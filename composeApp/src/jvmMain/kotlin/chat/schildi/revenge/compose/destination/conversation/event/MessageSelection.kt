@@ -8,7 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
@@ -56,9 +56,10 @@ fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
 
 /**
  * Quick but visibly animated: the app's 50 ms quick tween reads as an instant switch, and
- * 220 ms felt sluggish.
+ * 220 ms felt sluggish. Decelerate only, so the change is at its fastest on the first frame
+ * after the tap; an ease-in start made selection feel late.
  */
-fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 120, easing = FastOutSlowInEasing)
+fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 120, easing = LinearOutSlowInEasing)
 
 /**
  * The check pops in from half size while the old content shrinks away a little faster, so it
@@ -66,7 +67,8 @@ fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 120, easing = Fa
  */
 fun selectionPopTransform(): ContentTransform = ContentTransform(
     targetContentEnter = fadeIn(selectionTween()) + scaleIn(selectionTween(), initialScale = 0.5f),
-    initialContentExit = fadeOut(tween(80)) + scaleOut(tween(80), targetScale = 0.5f),
+    initialContentExit = fadeOut(tween(80, easing = LinearOutSlowInEasing)) +
+        scaleOut(tween(80, easing = LinearOutSlowInEasing), targetScale = 0.5f),
     sizeTransform = SizeTransform(clip = false),
 )
 
