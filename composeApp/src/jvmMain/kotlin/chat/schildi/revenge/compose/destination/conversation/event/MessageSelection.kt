@@ -47,10 +47,10 @@ fun selectionHighlightColor(): Color = with(MaterialTheme.scExposures) {
 }
 
 /**
- * Selection fades take long enough to see. The app's quick tween is 50 ms, which reads as an
- * instant switch.
+ * Quick but visibly animated: the app's 50 ms quick tween reads as an instant switch, and
+ * 220 ms felt sluggish.
  */
-fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+fun <T> selectionTween(): TweenSpec<T> = tween(durationMillis = 120, easing = FastOutSlowInEasing)
 
 /**
  * The selection wash, faded in and out. Rows and the gaps between them share one spec, so a
