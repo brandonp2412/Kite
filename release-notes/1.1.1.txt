@@ -1,0 +1,1 @@
+Selecting a message now shows a purple highlight with no gaps between neighbouring messages. It fades in quickly from the first frame, and the check pops in where the profile picture was. Reactions sit lower, clear of the message text. The inbox no longer shows "No chats yet" while it loads after a cold start, and opening a chat no longer flashes a blank header.
