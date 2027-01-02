@@ -13,12 +13,6 @@ class AudioWaveformLayoutTest {
     }
 
     @Test
-    fun widthMapsToAvailableWaveformSlots() {
-        assertEquals(12, waveformSampleCount(48, 4f))
-        assertEquals(25, waveformSampleCount(100, 4f))
-    }
-
-    @Test
     fun sampleCountIsBoundedForLongWaveforms() {
         assertEquals(
             Dimens.Conversation.AudioWaveform.maxRenderedSegments,

@@ -14,16 +14,9 @@ class ConversationScreenLayoutTest {
     }
 
     @Test
-    fun senderDetailsAreHiddenForOneToOneSizedRooms() {
-        assertFalse(shouldShowTimelineSenderDetails(null))
-        assertFalse(shouldShowTimelineSenderDetails(1))
-        assertFalse(shouldShowTimelineSenderDetails(2))
-    }
-
-    @Test
-    fun senderDetailsAreShownForGroupSizedRooms() {
-        assertTrue(shouldShowTimelineSenderDetails(3))
-        assertTrue(shouldShowTimelineSenderDetails(24))
+    fun senderDetailsShowOnlyFromThreeMembers() {
+        listOf(null, 1L, 2L).forEach { assertFalse(shouldShowTimelineSenderDetails(it), "members=$it") }
+        listOf(3L, 24L).forEach { assertTrue(shouldShowTimelineSenderDetails(it), "members=$it") }
     }
 
     @Test
